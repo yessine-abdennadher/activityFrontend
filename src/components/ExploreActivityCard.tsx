@@ -58,7 +58,12 @@ export const ExploreActivityCard: React.FC<ExploreActivityCardProps> = ({
       {/* Vignette Image carrée aux coins arrondis */}
       <View style={styles.imageWrapper}>
         <Image
-          source={{ uri: activity.image }}
+          source={{
+            uri:
+              activity.imageUrl ||
+              activity.image ||
+              'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80',
+          }}
           style={styles.image}
           resizeMode="cover"
         />

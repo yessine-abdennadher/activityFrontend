@@ -14,6 +14,8 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { Storage, STORAGE_KEYS } from './storage';
+import { getApiBaseUrl } from './apiConfig';
+import { fetchWithSessionRefresh, getAuthToken } from './authService';
 
 // 1. Configuration du gestionnaire de notifications au premier plan (Foreground)
 Notifications.setNotificationHandler({
@@ -92,12 +94,51 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     if (token) {
       await Storage.setItem(STORAGE_KEYS.PUSH_TOKEN, token);
       console.log('[pushNotificationService] 📲 Token Push Expo enregistré:', token);
+      // Synchronisation immédiate avec le compte utilisateur si connecté
+      await syncPushTokenWithBackend(token);
     }
 
     return token;
   } catch (error) {
     console.warn('[pushNotificationService] Erreur enregistrement push token:', error);
     return null;
+  }
+}
+
+/**
+ * Synchronise le Push Token Expo et la position GPS avec le compte utilisateur en base de données
+ */
+export async function syncPushTokenWithBackend(
+  token: string,
+  location?: { latitude: number; longitude: number } | null
+): Promise<boolean> {
+  const authToken = getAuthToken();
+  if (!authToken || !token) {
+    return false;
+  }
+
+  try {
+    const url = `${getApiBaseUrl()}/users/push-token`;
+    const res = await fetchWithSessionRefresh(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        pushToken: token,
+        ...(location ? { location } : {}),
+      }),
+    });
+
+    if (res.ok) {
+      console.log('[pushNotificationService] ✅ Push Token synchronisé avec le backend.');
+      return true;
+    }
+    return false;
+  } catch (err) {
+    console.warn('[pushNotificationService] Échec synchronisation push token avec backend:', err);
+    return false;
   }
 }
 

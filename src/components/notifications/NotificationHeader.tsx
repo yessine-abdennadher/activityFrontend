@@ -47,9 +47,10 @@ export const NotificationHeader: React.FC<NotificationHeaderProps> = ({
               borderColor: theme.cardBorder,
             },
           ]}
-          activeOpacity={0.8}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          activeOpacity={0.75}
         >
-          <Ionicons name="checkmark-done" size={16} color={theme.primary} />
+          <Ionicons name="checkmark-done" size={15} color={theme.primary} />
           <Text style={[styles.markAllText, { color: theme.primary }]}>
             {t('markAllRead')}
           </Text>
@@ -69,13 +70,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 24,
-    fontWeight: '900',
+    fontFamily: 'Outfit_800ExtraBold',
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 13,
     marginTop: 3,
-    fontWeight: '500',
+    fontFamily: 'Inter_400Regular',
   },
   unreadBadgePill: {
     paddingHorizontal: 8,
@@ -84,8 +85,8 @@ const styles = StyleSheet.create({
   },
   unreadBadgePillText: {
     color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 11.5,
+    fontFamily: 'Outfit_700Bold',
   },
   markAllBtn: {
     flexDirection: 'row',
@@ -98,6 +99,6 @@ const styles = StyleSheet.create({
   },
   markAllText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'Outfit_700Bold',
   },
 });

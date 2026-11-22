@@ -70,12 +70,14 @@ import { PartnerDashboardScreen } from './src/screens/partner/PartnerDashboardSc
 import { useActivities, useInfiniteActivities } from './src/hooks/useActivities';
 import type { Activity, AuthUser } from './src/types';
 import { logout as authLogout, restoreSession, fetchCurrentUserProfile, onSessionExpired } from './src/services/authService';
-import { getUserFavorites, toggleActivityFavorite, localizeActivity } from './src/services/activityService';
+import { getUserFavorites, toggleActivityFavorite, localizeActivity, getActivityById } from './src/services/activityService';
 import { trackSessionStart, trackScreenView } from './src/services/telemetryService';
+import * as Notifications from 'expo-notifications';
 import {
   registerForPushNotificationsAsync,
   scheduleLocalNotificationsAsync,
 } from './src/services/pushNotificationService';
+import { scheduleUserReengagementReminder } from './src/services/lifecycleNotificationsService';
 
 function MainContent({
   currentUser,
@@ -124,12 +126,49 @@ function MainContent({
     trackSessionStart();
   }, []);
 
-  // Notifications Push & alertes récurrentes avec styles variés (soirées, brunchs, promos, KharjaBot)
+  // Notifications Push, alertes récurrentes et ré-engagement utilisateur J+5
   useEffect(() => {
     registerForPushNotificationsAsync().then(() => {
       scheduleLocalNotificationsAsync(language);
+      scheduleUserReengagementReminder(language);
     });
   }, [language]);
+
+  // Écoute des interactions tactiles sur les notifications push reçues (Deep-link & redirection directe)
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener(async (response) => {
+      const data = response?.notification?.request?.content?.data as Record<string, any> | undefined;
+      if (!data) return;
+
+      const targetActivityId = typeof data.activityId === 'string' ? data.activityId : null;
+      if (targetActivityId) {
+        let act = activities.find((a) => a.id === targetActivityId);
+        if (!act) {
+          try {
+            act = (await getActivityById(targetActivityId)) || undefined;
+          } catch {
+            act = undefined;
+          }
+        }
+        if (act) {
+          setSelectedActivity(act);
+          return;
+        }
+      }
+
+      if (data.action === 'partner_dashboard' || data.type === 'partner_dashboard') {
+        setPartnerDashboardVisible(true);
+      } else if (data.action === 'admin_dashboard' || data.type === 'admin_dashboard') {
+        setAdminDashboardVisible(true);
+      } else if (data.action === 'explore') {
+        setActiveTab('explore');
+      } else {
+        setActiveTab('notifications');
+      }
+    });
+
+    return () => subscription.remove();
+  }, [activities]);
 
   useEffect(() => {
     if (adminDashboardVisible) {

@@ -35,6 +35,7 @@ import { PartnerProPromoModal } from '../../components/partner/PartnerProPromoMo
 import { PartnerLoyaltyModal } from '../../components/partner/PartnerLoyaltyModal';
 import { PartnerProEventModal, type EventCategoryKey } from '../../components/partner/PartnerProEventModal';
 import { PartnerUpgradeModal } from '../../components/partner/PartnerUpgradeModal';
+import { PartnerBroadcastPushModal } from '../../components/partner/PartnerBroadcastPushModal';
 import { PartnerActivityModal, strip216 } from '../../components/partner/PartnerActivityModal';
 import { PartnerMenuModal } from '../../components/partner/PartnerMenuModal';
 import { PartnerOverviewTab } from './tabs/PartnerOverviewTab';
@@ -45,6 +46,10 @@ import { mapPartnerItemToActivity } from '../../utils/partnerPreviewMapper';
 import { calculateDiscountedPrice } from '../../utils/promoHelpers';
 import { updatePartnerLoyaltyProgram } from '../../services/loyaltyService';
 import { fetchCurrentUserProfile } from '../../services/authService';
+import {
+  resetPartnerInactivityTimer,
+  scheduleSubscriptionExpiryReminders,
+} from '../../services/lifecycleNotificationsService';
 import { queryClient } from '../../lib/queryClient';
 import type { PartnerTier, Activity, PromoOfferType, LoyaltyProgramConfig } from '../../types';
 
@@ -59,7 +64,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
   onBack,
   onUpdateUser,
 }) => {
-  const { isDark, theme, electricityAlertActive } = usePreferences();
+  const { isDark, theme, electricityAlertActive, language } = usePreferences();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -73,6 +78,9 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
     averageRating: 5.0,
   });
   const [activities, setActivities] = useState<PartnerActivityItem[]>([]);
+
+  // Modal Campagne Push Ciblée (2/mois Pro, 10/mois Premium)
+  const [pushModalVisible, setPushModalVisible] = useState(false);
 
   // Modal modulaire d'établissement (création / modification)
   const [modalVisible, setModalVisible] = useState(false);
@@ -159,6 +167,16 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
         if (onUpdateUser) {
           onUpdateUser(freshUser);
         }
+      }
+
+      // 3. Réarmer le rappel d'inactivité partenaire (J+7) et programmer les alertes d'expiration d'abonnement (J-3/J-1)
+      resetPartnerInactivityTimer(language);
+      if (currentUser?.subscriptionExpiresAt) {
+        scheduleSubscriptionExpiryReminders(
+          currentUser.subscriptionExpiresAt,
+          currentUser.partnerTier || 'standard',
+          language
+        );
       }
     } catch (err: any) {
       console.error('[PartnerDashboard] Erreur chargement:', err.message);
@@ -752,6 +770,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
               Alert.alert('Lien Partenaire', 'Partagez votre fiche Hamla : https://hamla.tn/activite/' + mainActivity._id);
             }
           }}
+          onPushPress={() => setPushModalVisible(true)}
           onUpgradePress={(target) => {
             setTargetUpgradeTier(target);
             setUpgradeModalVisible(true);
@@ -900,6 +919,20 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
         currentTier={effectiveTier}
         targetTier={targetUpgradeTier}
         onClose={() => setUpgradeModalVisible(false)}
+      />
+
+      {/* MODAL DIFFUSION NOTIFICATION PUSH CIBLÉE (2/MOIS PRO, 10/MOIS PREMIUM) */}
+      <PartnerBroadcastPushModal
+        visible={pushModalVisible}
+        onClose={() => setPushModalVisible(false)}
+        partnerTier={effectiveTier}
+        activities={activities}
+        establishmentName={currentUser?.establishmentName || mainActivity?.name}
+        onSuccess={loadData}
+        onOpenUpgrade={(tier) => {
+          setTargetUpgradeTier(tier);
+          setUpgradeModalVisible(true);
+        }}
       />
 
       {/* MODAL MENU DÉDIÉ & QR CODE OFFICIEL HAMLA */}

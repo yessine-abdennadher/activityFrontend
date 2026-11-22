@@ -50,7 +50,8 @@ export const NotificationFilterChips: React.FC<NotificationFilterChipsProps> = (
                 borderColor: isActive ? theme.primary : theme.cardBorder,
               },
             ]}
-            activeOpacity={0.8}
+            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+            activeOpacity={0.75}
           >
             <Ionicons
               name={chip.icon}
@@ -62,7 +63,7 @@ export const NotificationFilterChips: React.FC<NotificationFilterChipsProps> = (
                 styles.filterChipText,
                 {
                   color: isActive ? '#FFFFFF' : theme.textMain,
-                  fontWeight: isActive ? '800' : '600',
+                  fontFamily: isActive ? 'Outfit_700Bold' : 'Inter_500Medium',
                 },
               ]}
             >
@@ -116,6 +117,6 @@ const styles = StyleSheet.create({
   },
   chipBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'Outfit_700Bold',
   },
 });

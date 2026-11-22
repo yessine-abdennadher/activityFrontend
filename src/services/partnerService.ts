@@ -7,6 +7,13 @@ import type {
   PartnerSubscriptionInfo,
 } from '../types';
 
+export type {
+  PartnerActivitiesResponse,
+  PartnerActivityItem,
+  PartnerActivityInput,
+  PartnerSubscriptionInfo,
+};
+
 function getHeaders(): HeadersInit {
   const token = getAuthToken();
   return {
@@ -206,5 +213,82 @@ export async function addPartnerEvent(
 
   return data.activity;
 }
+
+export interface PartnerPushQuota {
+  tier: 'standard' | 'pro' | 'premium';
+  monthlyAllowed: number;
+  usedThisMonth: number;
+  remainingQuota: number;
+  canSend: boolean;
+  quotaResetAt: string;
+  nextResetDate: string;
+  history: Array<{
+    sentAt: string;
+    title: string;
+    campaignType: string;
+    audienceCount: number;
+  }>;
+}
+
+export interface PartnerPushCampaignInput {
+  title: string;
+  body: string;
+  campaignType: 'geo_proximity' | 'event' | 'promo';
+  activityId?: string | null;
+  customRadiusKm?: number;
+}
+
+export interface PartnerPushCampaignResponse {
+  success: boolean;
+  deliveredPushCount: number;
+  audienceCount: number;
+  inAppNotificationId: string;
+  quota: {
+    tier: string;
+    monthlyAllowed: number;
+    usedThisMonth: number;
+    remainingQuota: number;
+  };
+}
+
+/**
+ * Récupère l'état actuel des quotas push du partenaire (2/mois Pro, 10/mois Premium)
+ */
+export async function fetchPartnerPushQuota(): Promise<PartnerPushQuota> {
+  const url = `${getApiBaseUrl()}/partner/campaigns/push/quota`;
+  const response = await fetchWithSessionRefresh(url, {
+    method: 'GET',
+    headers: getHeaders(),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || 'Impossible de récupérer vos quotas push.');
+  }
+
+  return data.quota;
+}
+
+/**
+ * Diffuser une campagne de notification push ciblée et In-App
+ */
+export async function sendPartnerPushCampaign(
+  input: PartnerPushCampaignInput
+): Promise<PartnerPushCampaignResponse> {
+  const url = `${getApiBaseUrl()}/partner/campaigns/push`;
+  const response = await fetchWithSessionRefresh(url, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(input),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || 'Impossible de diffuser la notification push.');
+  }
+
+  return data;
+}
+
 
 

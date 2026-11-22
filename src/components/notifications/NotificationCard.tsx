@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../../theme/theme';
 import { AppNotification } from '../../services/notificationService';
 import { useTranslation } from '../../hooks/useTranslation';
+import { getPremiumCardShadow, getColoredGlowShadow } from '../../utils/partnerTierTheme';
 
 interface NotificationCardProps {
   notification: AppNotification;
@@ -28,36 +29,52 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
     ? (notification.ctaIcon as keyof typeof Ionicons.glyphMap)
     : undefined;
 
+  const handlePress = () => {
+    onCtaPress(notification);
+  };
+
+  const premiumShadow = getPremiumCardShadow(isDark);
+  const unreadGlow =
+    !notification.read && !isDark
+      ? getColoredGlowShadow(notification.color || theme.primary, false)
+      : null;
+
   return (
-    <View
+    <TouchableOpacity
       style={[
         styles.card,
+        premiumShadow,
         {
           backgroundColor: theme.cardBg,
           borderColor: notification.read
-            ? theme.cardBorder
+            ? premiumShadow.borderColor || theme.cardBorder
             : isDark
             ? '#38BDF8'
             : '#0284C7',
-          borderWidth: notification.read ? 1 : 1.5,
+          borderWidth: notification.read ? (premiumShadow.borderWidth ?? 1) : 1.5,
         },
+        unreadGlow,
       ]}
+      onPress={handlePress}
+      activeOpacity={0.88}
     >
-      {/* ── En-tête de la carte : Icône, Badge catégorie, Horodatage & Nouveau ── */}
-      <View style={styles.headerRow}>
+      {/* ── Ligne Supérieure : Icône + Métadonnées + Horodatage & Actions ── */}
+      <View style={styles.topRow}>
+        {/* Icône thématique */}
         <View
           style={[
             styles.iconCircle,
             {
-              backgroundColor: notification.color + '1A',
-              borderColor: notification.color + '40',
+              backgroundColor: notification.color + '18',
+              borderColor: notification.color + '35',
             },
           ]}
         >
-          <Ionicons name={iconName} size={20} color={notification.color} />
+          <Ionicons name={iconName} size={19} color={notification.color} />
         </View>
 
-        <View style={styles.headerContent}>
+        {/* Contenu méta : Catégorie & Titre */}
+        <View style={styles.headerInfo}>
           <View style={styles.metaRow}>
             {Boolean(notification.badgeLabel) && (
               <View
@@ -77,7 +94,7 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
             </Text>
 
             {!notification.read && (
-              <View style={styles.newBadgeTag}>
+              <View style={styles.unreadDotContainer}>
                 <View style={[styles.liveDot, { backgroundColor: theme.primary }]} />
                 <Text style={[styles.newBadgeText, { color: theme.primary }]}>
                   {t('notifNew')}
@@ -86,105 +103,90 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
             )}
           </View>
 
-          <Text style={[styles.title, { color: theme.textMain }]}>
+          <Text
+            style={[
+              styles.title,
+              { color: theme.textMain },
+              !notification.read && styles.titleUnread,
+            ]}
+            numberOfLines={2}
+          >
             {notification.title}
           </Text>
         </View>
 
-        {/* Bouton fermeture / suppression rapide */}
+        {/* Bouton de suppression rapide ergonomique (44x44 pt hitSlop) */}
         <TouchableOpacity
-          onPress={() => onDelete(notification.id)}
+          onPress={(e) => {
+            e.stopPropagation();
+            onDelete(notification.id);
+          }}
           style={styles.deleteBtn}
           accessibilityLabel={t('notifDelete')}
-          activeOpacity={0.7}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          activeOpacity={0.6}
         >
           <Ionicons name="close" size={16} color={theme.textMuted} />
         </TouchableOpacity>
       </View>
 
-      {/* ── Corps de la notification ── */}
-      <Text style={[styles.description, { color: theme.textMuted }]}>
+      {/* ── Corps du message ── */}
+      <Text
+        style={[styles.description, { color: isDark ? '#CBD5E1' : '#475569' }]}
+        numberOfLines={3}
+      >
         {notification.description}
       </Text>
 
-      {/* ── Barre d'action rapide (CTA direct) ── */}
-      <View
-        style={[
-          styles.ctaRow,
-          {
-            borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
-          },
-        ]}
-      >
-        {Boolean(notification.ctaText) && (
-          <TouchableOpacity
-            onPress={() => onCtaPress(notification)}
-            style={[styles.primaryCtaBtn, { backgroundColor: theme.primary }]}
-            activeOpacity={0.85}
-          >
-            {Boolean(ctaIconName) && (
-              <Ionicons name={ctaIconName!} size={15} color="#FFFFFF" />
-            )}
-            <Text style={styles.primaryCtaText}>{notification.ctaText}</Text>
-            <Ionicons name="chevron-forward" size={14} color="#FFFFFF" />
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          onPress={() => onToggleRead(notification.id)}
+      {/* ── Pied de carte : CTA principal interactif ── */}
+      {Boolean(notification.ctaText) && (
+        <View
           style={[
-            styles.toggleReadBtn,
-            {
-              backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : '#F8FAFC',
-              borderColor: theme.cardBorder,
-            },
+            styles.footerRow,
+            { borderTopColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' },
           ]}
-          activeOpacity={0.7}
         >
-          <Ionicons
-            name={notification.read ? 'mail-outline' : 'checkmark-circle-outline'}
-            size={15}
-            color={theme.textMuted}
-          />
-          <Text style={[styles.toggleReadText, { color: theme.textMuted }]}>
-            {notification.read ? t('notifUnread') : t('notifRead')}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+          <View style={[styles.primaryCtaPill, { backgroundColor: theme.primary + '18' }]}>
+            {Boolean(ctaIconName) && (
+              <Ionicons name={ctaIconName!} size={13} color={theme.primary} />
+            )}
+            <Text style={[styles.primaryCtaText, { color: theme.primary }]}>
+              {notification.ctaText}
+            </Text>
+            <Ionicons name="arrow-forward" size={13} color={theme.primary} />
+          </View>
+        </View>
+      )}
+    </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    borderRadius: 18,
+    padding: 14,
   },
-  headerRow: {
+  topRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
   },
   iconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 2,
   },
-  headerContent: {
+  headerInfo: {
     flex: 1,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     marginBottom: 4,
     flexWrap: 'wrap',
   },
@@ -195,17 +197,18 @@ const styles = StyleSheet.create({
   },
   categoryPillText: {
     fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontFamily: 'Outfit_700Bold',
+    letterSpacing: 0.2,
   },
   timeText: {
     fontSize: 11,
-    fontWeight: '500',
+    fontFamily: 'Inter_500Medium',
   },
-  newBadgeTag: {
+  unreadDotContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    marginLeft: 2,
   },
   liveDot: {
     width: 6,
@@ -213,57 +216,50 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   newBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 10,
+    fontFamily: 'Outfit_700Bold',
   },
   title: {
-    fontSize: 15,
-    fontWeight: '800',
-    lineHeight: 20,
+    fontSize: 14.5,
+    fontFamily: 'Outfit_700Bold',
+    lineHeight: 19,
+  },
+  titleUnread: {
+    fontFamily: 'Outfit_800ExtraBold',
   },
   deleteBtn: {
-    padding: 4,
-  },
-  description: {
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 8,
-    marginBottom: 12,
-  },
-  ctaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingTop: 12,
-    borderTopWidth: 1,
-  },
-  primaryCtaBtn: {
-    flex: 1,
-    flexDirection: 'row',
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    marginLeft: 4,
+    marginTop: 2,
   },
-  primaryCtaText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
+  description: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontFamily: 'Inter_400Regular',
+    marginTop: 8,
+    marginLeft: 50, // Aligné sous le texte du titre
   },
-  toggleReadBtn: {
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  primaryCtaPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
   },
-  toggleReadText: {
-    fontSize: 11,
-    fontWeight: '600',
+  primaryCtaText: {
+    fontSize: 11.5,
+    fontFamily: 'Outfit_700Bold',
   },
 });

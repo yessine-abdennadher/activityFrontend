@@ -190,6 +190,8 @@ export interface AuthUser {
   userType: UserType;
   partnerTier?: PartnerTier;
   establishmentName?: string;
+  subscriptionStatus?: string;
+  subscriptionExpiresAt?: string;
   permissions: UserPermission[];
   lastLogin?: string;
   lastActivityUpdate?: string;

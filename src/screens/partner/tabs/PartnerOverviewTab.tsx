@@ -15,6 +15,7 @@ import { PartnerQuickActions } from '../../../components/partner/PartnerQuickAct
 import { PartnerOnboardingProgress } from '../../../components/partner/PartnerOnboardingProgress';
 import { PartnerTierStatusCard } from '../../../components/partner/PartnerTierStatusCard';
 import { getPartnerTierTheme, getPremiumCardShadow } from '../../../utils/partnerTierTheme';
+import { WIN_COLORS } from '../../../theme/colors';
 
 interface PartnerOverviewTabProps {
   activity: PartnerActivityItem | null;
@@ -31,6 +32,7 @@ interface PartnerOverviewTabProps {
   onEventPress: () => void;
   onLoyaltyPress: () => void;
   onSharePress: () => void;
+  onPushPress?: () => void;
   onUpgradePress: (target: 'pro' | 'premium') => void;
   onUpgradeInfoPress: () => void;
   onSwitchToVenueTab: () => void;
@@ -51,6 +53,7 @@ export const PartnerOverviewTab: React.FC<PartnerOverviewTabProps> = ({
   onEventPress,
   onLoyaltyPress,
   onSharePress,
+  onPushPress,
   onUpgradePress,
   onUpgradeInfoPress,
   onSwitchToVenueTab,
@@ -91,6 +94,103 @@ export const PartnerOverviewTab: React.FC<PartnerOverviewTabProps> = ({
         onEventPress={onEventPress}
         onSharePress={onSharePress}
       />
+
+      {/* 2b. Bannière Campagne Push Ciblée (2/mois Pro, 10/mois Premium) */}
+      <TouchableOpacity
+        style={[
+          styles.pushCampaignBanner,
+          {
+            backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+            borderColor: isPremiumPartner
+              ? WIN_COLORS.purple
+              : isProPartner
+              ? WIN_COLORS.blue
+              : isDark
+              ? 'rgba(255, 255, 255, 0.08)'
+              : WIN_COLORS.slate200,
+          },
+          getPremiumCardShadow(isDark),
+        ]}
+        onPress={onPushPress}
+        activeOpacity={0.8}
+      >
+        <View
+          style={[
+            styles.pushBannerIconBox,
+            {
+              backgroundColor: isPremiumPartner
+                ? WIN_COLORS.purple
+                : isProPartner
+                ? WIN_COLORS.blue
+                : WIN_COLORS.slate600,
+            },
+          ]}
+        >
+          <Ionicons name="paper-plane" size={18} color={WIN_COLORS.white} />
+        </View>
+
+        <View style={styles.pushBannerContent}>
+          <View style={styles.pushBannerTitleRow}>
+            <Text
+              style={[
+                styles.pushBannerTitle,
+                { color: isDark ? WIN_COLORS.white : WIN_COLORS.slate900 },
+              ]}
+              numberOfLines={1}
+            >
+              Diffuser un Push
+            </Text>
+            <View
+              style={[
+                styles.pushQuotaBadge,
+                {
+                  backgroundColor: isPremiumPartner
+                    ? 'rgba(147, 51, 234, 0.15)'
+                    : isProPartner
+                    ? 'rgba(37, 99, 235, 0.15)'
+                    : isDark
+                    ? '#334155'
+                    : '#E2E8F0',
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.pushQuotaBadgeText,
+                  {
+                    color: isPremiumPartner
+                      ? WIN_COLORS.purple
+                      : isProPartner
+                      ? WIN_COLORS.blue
+                      : theme.textMuted,
+                  },
+                ]}
+              >
+                {isPremiumPartner ? '10 / mois' : isProPartner ? '2 / mois' : 'Pro & VIP'}
+              </Text>
+            </View>
+          </View>
+          <Text
+            style={[
+              styles.pushBannerSubText,
+              { color: isDark ? WIN_COLORS.slate400 : WIN_COLORS.slate500 },
+            ]}
+            numberOfLines={1}
+          >
+            {isPremiumPartner
+              ? 'Alertez vos abonnés pour vos soirées & offres flash'
+              : isProPartner
+              ? 'Alertez les utilisateurs dans un rayon de 15 km'
+              : 'Activez les alertes géolocalisées pour booster vos visites'}
+          </Text>
+        </View>
+
+        <Ionicons
+          name="chevron-forward"
+          size={16}
+          color={isDark ? WIN_COLORS.slate400 : WIN_COLORS.slate500}
+        />
+      </TouchableOpacity>
 
       {/* 3. Carte Résumé "Vue Client" harmonisée et épurée */}
       {activity && (
@@ -387,5 +487,49 @@ const styles = StyleSheet.create({
   loyaltySub: {
     fontSize: 11.5,
     marginTop: 2,
+  },
+  pushCampaignBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1.2,
+    marginBottom: 14,
+    gap: 12,
+  },
+  pushBannerIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pushBannerContent: {
+    flex: 1,
+  },
+  pushBannerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 3,
+  },
+  pushBannerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    fontFamily: 'Outfit_700Bold',
+  },
+  pushQuotaBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  pushQuotaBadgeText: {
+    fontSize: 11,
+    fontFamily: 'Outfit_700Bold',
+  },
+  pushBannerSubText: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontFamily: 'Inter_400Regular',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -14,9 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Activity } from '../types';
 import { usePreferences } from '../context/AppPreferencesContext';
 import { useTranslation } from '../hooks/useTranslation';
-import ActivityCard from '../components/ActivityCard';
+import { ExploreActivityCard } from '../components/ExploreActivityCard';
+import { ExploreActivityCardSkeleton } from '../components/ExploreActivityCardSkeleton';
 import type { RecommendationFilters } from './RecommendationFlowScreen';
 import { getRecommendations, localizeActivity } from '../services/activityService';
+import { WIN_COLORS } from '../theme/colors';
+import { getPremiumCardShadow } from '../utils/partnerTierTheme';
 
 interface RecommendationResultsScreenProps {
   activities?: Activity[];
@@ -37,6 +40,9 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
+  const isRTL = language === 'ar';
+  const premiumShadow = getPremiumCardShadow(isDark);
+
   const [sortBy, setSortBy] = useState<'rating' | 'price' | 'distance'>('rating');
   const [results, setResults] = useState<Activity[]>(activities);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -62,53 +68,127 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
     };
   }, [filters, sortBy, language]);
 
-  const activeFilters = Object.entries(filters).filter(([k, v]) => v && !k.endsWith('Max') && !k.endsWith('Min'));
+  // Filtres actifs formatés proprement avec icône vectorielle
+  const formattedFilterChips = useMemo(() => {
+    const chips: Array<{ key: string; label: string; icon: keyof typeof Ionicons.glyphMap }> = [];
 
-  const SORT_OPTIONS: Array<{ key: 'rating' | 'price' | 'distance'; icon: keyof typeof Ionicons.glyphMap; label: string }> = [
+    if (filters.group) {
+      chips.push({ key: 'group', label: filters.group, icon: 'people-outline' });
+    }
+    if (filters.category) {
+      chips.push({ key: 'category', label: filters.category, icon: 'pricetag-outline' });
+    }
+    if (filters.budget) {
+      chips.push({ key: 'budget', label: filters.budget, icon: 'wallet-outline' });
+    }
+    if (filters.mood) {
+      chips.push({ key: 'mood', label: filters.mood, icon: 'heart-outline' });
+    }
+    if (filters.duration) {
+      chips.push({ key: 'duration', label: filters.duration, icon: 'time-outline' });
+    }
+    if (filters.distance) {
+      chips.push({ key: 'distance', label: filters.distance, icon: 'navigate-outline' });
+    }
+    if (filters.situation) {
+      const situationLabels: Record<string, string> = {
+        hot: 'Climatisé',
+        rain: 'Temps pluvieux',
+        powercut: 'Générateur secours',
+        open_now: 'Ouvert maintenant',
+        surprise_me: 'Surprise',
+      };
+      chips.push({
+        key: 'situation',
+        label: situationLabels[filters.situation] || filters.situation,
+        icon: 'flash-outline',
+      });
+    }
+
+    return chips;
+  }, [filters]);
+
+  const SORT_OPTIONS: Array<{
+    key: 'rating' | 'price' | 'distance';
+    icon: keyof typeof Ionicons.glyphMap;
+    label: string;
+  }> = [
     {
       key: 'rating',
       icon: 'star-outline',
-      label: t('topRated'),
+      label: t('topRated') || 'Mieux notés',
     },
     {
       key: 'price',
       icon: 'cash-outline',
-      label: t('cheapest'),
+      label: t('cheapest') || 'Moins chers',
     },
     {
       key: 'distance',
       icon: 'navigate-outline',
-      label: t('nearest'),
+      label: t('nearest') || 'Plus proches',
     },
   ];
 
-  const resultsCountText = `${results.length} ${t('matchesFound')}`;
-  const headerTitleText = t('customIdeasForYou');
-  const headerSubtitleText = t('recommendationResultsSubtitle');
+  const resultsCountText = isLoading
+    ? (t('calculatingRecommendations') || 'Recherche...')
+    : `${results.length} ${t('matchesFound') || 'idées trouvées'}`;
+
+  const headerTitleText = t('customIdeasForYou') || 'Sur-mesure pour vous';
+  const headerSubtitleText =
+    t('recommendationResultsSubtitle') ||
+    'Sélection intelligente selon vos envies et critères actuels';
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg }]}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} {...({ backgroundColor: theme.bg } as any)} />
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        {...({ backgroundColor: theme.bg } as any)}
+      />
 
-      {/* Modern Floating Top Bar (No Heavy Header) */}
-      <View style={styles.topBar}>
+      {/* Modern Floating Top Bar */}
+      <View
+        style={[
+          styles.topBar,
+          { flexDirection: isRTL ? 'row-reverse' : 'row' },
+        ]}
+      >
         <TouchableOpacity
           onPress={() => onNavigate('recommendationFlow')}
           style={[
             styles.circleButton,
             {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(2,132,199,0.08)',
-              borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(2,132,199,0.15)',
+              backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+              borderColor: isDark ? WIN_COLORS.darkBorder : WIN_COLORS.slate200,
             },
+            premiumShadow,
           ]}
           activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="arrow-back" size={20} color={theme.textMain} />
+          <Ionicons
+            name={isRTL ? 'arrow-forward' : 'arrow-back'}
+            size={20}
+            color={theme.textMain}
+          />
         </TouchableOpacity>
 
         {/* Results Counter Pill */}
-        <View style={[styles.resultBadge, { backgroundColor: isDark ? 'rgba(56,189,248,0.15)' : '#E0F2FE' }]}>
-          <Ionicons name="sparkles" size={14} color={theme.primary} />
+        <View
+          style={[
+            styles.resultBadge,
+            {
+              backgroundColor: isDark ? 'rgba(56,189,248,0.15)' : '#E0F2FE',
+              borderColor: isDark ? 'rgba(56,189,248,0.25)' : '#BAE6FD',
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
+          {isLoading ? (
+            <ActivityIndicator size="small" color={theme.primary} />
+          ) : (
+            <Ionicons name="sparkles" size={14} color={theme.primary} />
+          )}
           <Text style={[styles.resultBadgeText, { color: theme.primary }]}>
             {resultsCountText}
           </Text>
@@ -120,11 +200,13 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
           style={[
             styles.circleButton,
             {
-              backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(2,132,199,0.08)',
-              borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(2,132,199,0.15)',
+              backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+              borderColor: isDark ? WIN_COLORS.darkBorder : WIN_COLORS.slate200,
             },
+            premiumShadow,
           ]}
           activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Ionicons name="options-outline" size={19} color={theme.primary} />
         </TouchableOpacity>
@@ -134,35 +216,66 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Title Header Section */}
-        <View style={styles.titleSection}>
-          <Text style={[styles.title, { color: theme.textMain }]}>{headerTitleText}</Text>
-          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+        {/* Title Header Section (Alignement RTL / LTR dynamique) */}
+        <View
+          style={[
+            styles.titleSection,
+            { alignItems: isRTL ? 'flex-end' : 'flex-start' },
+          ]}
+        >
+          <Text
+            style={[
+              styles.title,
+              {
+                color: theme.textMain,
+                textAlign: isRTL ? 'right' : 'left',
+              },
+            ]}
+          >
+            {headerTitleText}
+          </Text>
+          <Text
+            style={[
+              styles.subtitle,
+              {
+                color: theme.textMuted,
+                textAlign: isRTL ? 'right' : 'left',
+              },
+            ]}
+          >
             {headerSubtitleText}
           </Text>
         </View>
 
         {/* Active Filter Chips Scrollable */}
-        {activeFilters.length > 0 && (
+        {formattedFilterChips.length > 0 && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsRow}
+            contentContainerStyle={[
+              styles.chipsRow,
+              { flexDirection: isRTL ? 'row-reverse' : 'row' },
+            ]}
           >
-            {activeFilters.map(([k, v]) => (
-              <View
-                key={k}
+            {formattedFilterChips.map((chip) => (
+              <TouchableOpacity
+                key={chip.key}
                 style={[
                   styles.activeChip,
                   {
                     backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : '#E0F2FE',
-                    borderColor: isDark ? 'rgba(56,189,248,0.25)' : 'rgba(2,132,199,0.2)',
+                    borderColor: isDark ? 'rgba(56,189,248,0.28)' : 'rgba(2,132,199,0.22)',
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
                   },
                 ]}
+                onPress={() => onNavigate('recommendationFlow')}
+                activeOpacity={0.8}
               >
-                <Ionicons name="checkmark-circle" size={13} color={theme.primary} />
-                <Text style={[styles.activeChipText, { color: theme.primary }]}>{String(v)}</Text>
-              </View>
+                <Ionicons name={chip.icon} size={13} color={theme.primary} />
+                <Text style={[styles.activeChipText, { color: theme.primary }]}>
+                  {chip.label}
+                </Text>
+              </TouchableOpacity>
             ))}
           </ScrollView>
         )}
@@ -171,9 +284,11 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
         <View
           style={[
             styles.sortContainer,
+            premiumShadow,
             {
-              backgroundColor: isDark ? 'rgba(14,30,56,0.6)' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(2,132,199,0.1)',
+              backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+              borderColor: isDark ? WIN_COLORS.darkBorder : WIN_COLORS.slate200,
+              flexDirection: isRTL ? 'row-reverse' : 'row',
             },
           ]}
         >
@@ -186,10 +301,9 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
                 activeOpacity={0.8}
                 style={[
                   styles.sortTab,
+                  { flexDirection: isRTL ? 'row-reverse' : 'row' },
                   active && {
                     backgroundColor: theme.primary,
-                    shadowColor: theme.primary,
-                    shadowOpacity: isDark ? 0.4 : 0.25,
                   },
                 ]}
               >
@@ -203,7 +317,7 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
                     styles.sortTabText,
                     {
                       color: active ? '#FFFFFF' : theme.textMuted,
-                      fontWeight: active ? '800' : '600',
+                      fontFamily: active ? 'Outfit_700Bold' : 'Inter_500Medium',
                     },
                   ]}
                 >
@@ -214,33 +328,55 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
           })}
         </View>
 
-        {/* Results List or Loading / Empty State */}
+        {/* Results List or Skeletons / Empty State */}
         {isLoading ? (
-          <View style={{ paddingVertical: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={{ marginTop: 14, color: theme.textMuted, fontSize: 14, fontWeight: '600' }}>
-              {t('calculatingRecommendations')}
-            </Text>
+          <View style={styles.list}>
+            <ExploreActivityCardSkeleton />
+            <ExploreActivityCardSkeleton />
+            <ExploreActivityCardSkeleton />
           </View>
         ) : results.length > 0 ? (
           <View style={styles.list}>
-            {results.map((activity) => (
-              <ActivityCard
-                key={activity.id}
-                activity={activity}
-                isFavorite={favorites.includes(activity.id)}
-                onToggleFavorite={(id) => onToggleFavorite(id || activity.id)}
-                onPress={(act) => onSelectActivity(act || activity)}
-              />
+            {results.map((activity, idx) => (
+              <View key={activity.id} style={styles.cardWrapper}>
+                {idx === 0 && (
+                  <View
+                    style={[
+                      styles.topPickBanner,
+                      {
+                        backgroundColor: isDark ? 'rgba(56, 189, 248, 0.12)' : '#EFF6FF',
+                        borderColor: isDark ? 'rgba(56, 189, 248, 0.28)' : '#BFDBFE',
+                        flexDirection: isRTL ? 'row-reverse' : 'row',
+                      },
+                    ]}
+                  >
+                    <Ionicons name="sparkles" size={13} color={theme.primary} />
+                    <Text style={[styles.topPickText, { color: theme.primary }]}>
+                      {language === 'ar'
+                        ? 'أفضل اختيار مخصص'
+                        : language === 'en'
+                        ? 'Top Personalized Pick'
+                        : 'Meilleur match personnalisé'}
+                    </Text>
+                  </View>
+                )}
+                <ExploreActivityCard
+                  activity={activity}
+                  isFavorite={favorites.includes(activity.id)}
+                  onToggleFavorite={() => onToggleFavorite(activity.id)}
+                  onPress={() => onSelectActivity(activity)}
+                />
+              </View>
             ))}
           </View>
         ) : (
           <View
             style={[
               styles.emptyCard,
+              premiumShadow,
               {
-                backgroundColor: isDark ? 'rgba(14,30,56,0.6)' : '#FFFFFF',
-                borderColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(2,132,199,0.1)',
+                backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+                borderColor: isDark ? WIN_COLORS.darkBorder : WIN_COLORS.slate200,
               },
             ]}
           >
@@ -250,27 +386,40 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
                 { backgroundColor: isDark ? 'rgba(56,189,248,0.12)' : '#E0F2FE' },
               ]}
             >
-              <Ionicons name="search-outline" size={44} color={theme.primary} />
+              <Ionicons name="search-outline" size={38} color={theme.primary} />
             </View>
-            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>
-              {t('noResults')}
+            <Text
+              style={[
+                styles.emptyTitle,
+                { color: theme.textMain },
+              ]}
+            >
+              {t('noResults') || 'Aucune activité correspondante'}
             </Text>
-            <Text style={[styles.emptyHint, { color: theme.textMuted }]}>
-              {t('emptyRecommendationHint')}
+            <Text
+              style={[
+                styles.emptyHint,
+                { color: theme.textMuted },
+              ]}
+            >
+              {t('emptyRecommendationHint') ||
+                'Essayez d’élargir vos filtres (budget, distance ou type de groupe) pour découvrir plus d’idées de sortie.'}
             </Text>
             <TouchableOpacity
               style={[
                 styles.modifyFiltersBtn,
                 {
                   backgroundColor: theme.primary,
-                  shadowColor: theme.primary,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
                 },
               ]}
               onPress={() => onNavigate('recommendationFlow')}
               activeOpacity={0.85}
             >
               <Ionicons name="options-outline" size={18} color="#FFF" />
-              <Text style={styles.modifyFiltersBtnText}>{t('modifySearchFilters')}</Text>
+              <Text style={styles.modifyFiltersBtnText}>
+                {t('modifySearchFilters') || 'Ajuster mes critères'}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -285,7 +434,6 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   topBar: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
@@ -300,16 +448,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   resultBadge: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 22,
+    borderWidth: 1,
   },
   resultBadgeText: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontFamily: 'Outfit_700Bold',
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -318,41 +466,36 @@ const styles = StyleSheet.create({
   },
   titleSection: {
     marginBottom: 16,
-    alignItems: 'flex-end',
   },
   title: {
     fontSize: 24,
-    fontWeight: '900',
-    textAlign: 'right',
+    fontFamily: 'Outfit_700Bold',
     marginBottom: 4,
     letterSpacing: -0.4,
   },
   subtitle: {
     fontSize: 13,
-    textAlign: 'right',
+    fontFamily: 'Inter_400Regular',
     lineHeight: 18,
   },
   chipsRow: {
-    flexDirection: 'row-reverse',
     gap: 8,
     paddingBottom: 14,
   },
   activeChip: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
   },
   activeChipText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'Inter_600SemiBold',
   },
   sortContainer: {
-    flexDirection: 'row-reverse',
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 4,
     marginBottom: 18,
     borderWidth: 1,
@@ -360,16 +503,11 @@ const styles = StyleSheet.create({
   },
   sortTab: {
     flex: 1,
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 14,
-    gap: 6,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 8,
-
-
+    paddingVertical: 9,
+    borderRadius: 12,
+    gap: 5,
   },
   sortTabText: {
     fontSize: 12,
@@ -377,34 +515,48 @@ const styles = StyleSheet.create({
   list: {
     gap: 16,
   },
+  cardWrapper: {
+    gap: 6,
+  },
+  topPickBanner: {
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+  },
+  topPickText: {
+    fontSize: 11.5,
+    fontFamily: 'Outfit_700Bold',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
   emptyCard: {
     borderRadius: 24,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 28,
     alignItems: 'center',
     marginTop: 20,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-
-
   },
   emptyIconWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
   emptyTitle: {
-    fontSize: 19,
-    fontWeight: '900',
+    fontSize: 18,
+    fontFamily: 'Outfit_700Bold',
     marginBottom: 6,
     textAlign: 'center',
   },
   emptyHint: {
     fontSize: 13,
+    fontFamily: 'Inter_400Regular',
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,
@@ -415,17 +567,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
     gap: 8,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-
-
   },
   modifyFiltersBtnText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'Outfit_700Bold',
   },
 });
