@@ -40,6 +40,8 @@ interface PartnerProEventModalProps {
   desc: string;
   theme: ThemeColors;
   isDark: boolean;
+  editingEventId?: string | null;
+  onDeleteEvent?: () => void;
   onSelectActivity?: (activity: PartnerActivityItem) => void;
   onCategoryChange?: (val: EventCategoryKey) => void;
   onTitleChange: (val: string) => void;
@@ -65,6 +67,8 @@ export const PartnerProEventModal: React.FC<PartnerProEventModalProps> = ({
   desc,
   theme,
   isDark,
+  editingEventId = null,
+  onDeleteEvent,
   onSelectActivity,
   onCategoryChange,
   onTitleChange,
@@ -122,8 +126,12 @@ export const PartnerProEventModal: React.FC<PartnerProEventModalProps> = ({
     <ScrollableModal
       visible={visible}
       onClose={onClose}
-      title="Publier un Événement"
-      subtitle="Attirez le public avec une soirée, un match ou un atelier spécial"
+      title={editingEventId ? "Modifier l'Événement" : "Publier un Événement"}
+      subtitle={
+        editingEventId
+          ? "Mettez à jour les détails, la date ou l'affiche de votre soirée"
+          : "Attirez le public avec une soirée, un match ou un atelier spécial"
+      }
       height="90%"
       theme={theme}
       contentContainerStyle={styles.container}
@@ -457,11 +465,35 @@ export const PartnerProEventModal: React.FC<PartnerProEventModalProps> = ({
         isDark={isDark}
       />
 
-      {/* 10. Bouton de publication */}
-      <TouchableOpacity style={styles.submitBtn} onPress={onSave} activeOpacity={0.85}>
-        <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
-        <Text style={styles.submitBtnText}>Publier l'événement</Text>
-      </TouchableOpacity>
+      {/* 10. Boutons d'action */}
+      <View style={styles.actionButtonsCol}>
+        <TouchableOpacity style={styles.submitBtn} onPress={onSave} activeOpacity={0.85}>
+          <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
+          <Text style={styles.submitBtnText}>
+            {editingEventId ? "Enregistrer les modifications" : "Publier l'événement"}
+          </Text>
+        </TouchableOpacity>
+
+        {Boolean(editingEventId && onDeleteEvent) && (
+          <TouchableOpacity
+            style={styles.deleteBtn}
+            onPress={() => {
+              Alert.alert(
+                "Supprimer l'événement",
+                "Êtes-vous sûr de vouloir supprimer cet événement ? Il sera immédiatement retiré de l'application.",
+                [
+                  { text: 'Annuler', style: 'cancel' },
+                  { text: 'Supprimer', style: 'destructive', onPress: onDeleteEvent },
+                ]
+              );
+            }}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="trash-outline" size={17} color="#EF4444" />
+            <Text style={styles.deleteBtnText}>Supprimer cet événement</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </ScrollableModal>
   );
 };
@@ -585,6 +617,10 @@ const styles = StyleSheet.create({
     minHeight: 74,
     textAlignVertical: 'top',
   },
+  actionButtonsCol: {
+    gap: 10,
+    marginTop: 6,
+  },
   submitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -593,12 +629,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#7C3AED',
     borderRadius: 14,
     paddingVertical: 14,
-    marginTop: 4,
   },
   submitBtnText: {
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 12,
+  },
+  deleteBtnText: {
+    color: '#EF4444',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });
 

@@ -48,7 +48,6 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { queryClient, asyncStoragePersister } from './src/lib/queryClient';
 import { OfflineBanner } from './src/components/ui/OfflineBanner';
 import { useTranslation } from './src/hooks/useTranslation';
-import { ActivityCard } from './src/components/ActivityCard';
 import { CompactActivityCard } from './src/components/home/CompactActivityCard';
 import { FloatingTabBar } from './src/components/FloatingTabBar';
 import { AnimatedGlowButton } from './src/components/ui/AnimatedGlowButton';

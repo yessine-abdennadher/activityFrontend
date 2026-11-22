@@ -22,7 +22,10 @@ import {
   deletePartnerActivity,
   togglePartnerPowerMode,
   updatePartnerPromotion,
+  deletePartnerPromotion,
   addPartnerEvent,
+  updatePartnerEvent,
+  deletePartnerEvent,
 } from '../../services/partnerService';
 import type {
   PartnerStats,
@@ -107,6 +110,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
 
   // Modal Événement Pro & Premium
   const [eventModalVisible, setEventModalVisible] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventTarget, setEventTarget] = useState<PartnerActivityItem | null>(null);
   const [eventCategory, setEventCategory] = useState<EventCategoryKey>('music');
   const [eventTitle, setEventTitle] = useState('Soirée Musique Live');
@@ -338,13 +342,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
   const handleDisablePromo = async () => {
     if (!promoTarget) return;
     try {
-      const updated = await updatePartnerPromotion(promoTarget._id, {
-        isPromo: false,
-        discountPercent: 0,
-        promoLabel: '',
-        validUntil: undefined,
-        targetItem: undefined,
-      });
+      const updated = await deletePartnerPromotion(promoTarget._id);
       setActivities((prev) =>
         prev.map((a) => (a._id === promoTarget._id ? { ...a, promotion: updated.promotion } : a))
       );
@@ -356,20 +354,32 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
     }
   };
 
-  const handleOpenEvent = (item: PartnerActivityItem) => {
+  const handleOpenEvent = (item: PartnerActivityItem, eventToEdit?: any) => {
     if (!isPremiumPartner) {
       setTargetUpgradeTier('premium');
       setUpgradeModalVisible(true);
       return;
     }
     setEventTarget(item);
-    setEventCategory('music');
-    setEventTitle('Soirée Acoustique & Guitare');
-    setEventImage(item.imageUrl || '');
-    setEventDate('Samedi soir');
-    setEventTime('21:00');
-    setEventPrice('0');
-    setEventDesc('Ambiance live intimiste, réservation recommandée');
+    if (eventToEdit) {
+      setEditingEventId(eventToEdit._id || eventToEdit.id || null);
+      setEventCategory((eventToEdit.category as EventCategoryKey) || 'music');
+      setEventTitle(eventToEdit.title || '');
+      setEventImage(eventToEdit.image || '');
+      setEventDate(eventToEdit.date || '');
+      setEventTime(eventToEdit.time || '21:00');
+      setEventPrice(String(eventToEdit.price || 0));
+      setEventDesc(eventToEdit.description || '');
+    } else {
+      setEditingEventId(null);
+      setEventCategory('music');
+      setEventTitle('Soirée Acoustique & Guitare');
+      setEventImage(item.imageUrl || '');
+      setEventDate('Samedi soir');
+      setEventTime('21:00');
+      setEventPrice('0');
+      setEventDesc('Ambiance live intimiste, réservation recommandée');
+    }
     setEventModalVisible(true);
   };
 
@@ -380,21 +390,54 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
       return;
     }
     try {
-      const updated = await addPartnerEvent(eventTarget._id, {
-        title: eventTitle.trim(),
-        image: eventImage.trim(),
-        date: eventDate.trim(),
-        time: eventTime.trim(),
-        price: parseFloat(eventPrice) || 0,
-        description: eventDesc.trim(),
-        category: eventCategory,
-      });
+      let updated: PartnerActivityItem;
+      if (editingEventId) {
+        updated = await updatePartnerEvent(eventTarget._id, editingEventId, {
+          title: eventTitle.trim(),
+          image: eventImage.trim(),
+          date: eventDate.trim(),
+          time: eventTime.trim(),
+          price: parseFloat(eventPrice) || 0,
+          description: eventDesc.trim(),
+          category: eventCategory,
+        });
+      } else {
+        updated = await addPartnerEvent(eventTarget._id, {
+          title: eventTitle.trim(),
+          image: eventImage.trim(),
+          date: eventDate.trim(),
+          time: eventTime.trim(),
+          price: parseFloat(eventPrice) || 0,
+          description: eventDesc.trim(),
+          category: eventCategory,
+        });
+      }
       setActivities((prev) =>
         prev.map((a) => (a._id === eventTarget._id ? { ...a, events: updated.events } : a))
       );
       await invalidateAppQueries();
       setEventModalVisible(false);
-      Alert.alert('Soirée Live publiée ', 'Votre événement a été ajouté à votre fiche établissement !');
+      Alert.alert(
+        editingEventId ? 'Événement modifié' : 'Soirée Live publiée',
+        editingEventId
+          ? 'Les modifications de votre événement ont été enregistrées !'
+          : 'Votre événement a été ajouté à votre fiche établissement !'
+      );
+    } catch (err: any) {
+      Alert.alert('Erreur', err.message);
+    }
+  };
+
+  const handleDeleteEvent = async () => {
+    if (!eventTarget || !editingEventId) return;
+    try {
+      const updated = await deletePartnerEvent(eventTarget._id, editingEventId);
+      setActivities((prev) =>
+        prev.map((a) => (a._id === eventTarget._id ? { ...a, events: updated.events } : a))
+      );
+      await invalidateAppQueries();
+      setEventModalVisible(false);
+      Alert.alert('Événement supprimé', 'L’événement a été retiré de votre fiche établissement.');
     } catch (err: any) {
       Alert.alert('Erreur', err.message);
     }
@@ -569,91 +612,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
           </View>
         </View>
 
-        {/* Bandeau Statut Forfait & Upgrade Direct */}
-        <TouchableOpacity
-          style={[
-            styles.tierStrip,
-            {
-              backgroundColor: isPremiumPartner
-                ? isDark ? '#3B076440' : '#FAF5FF'
-                : isProPartner
-                  ? isDark ? '#43140740' : '#FFF7ED'
-                  : isDark ? '#0F172A' : '#F8FAFC',
-              borderColor: isPremiumPartner
-                ? '#C084FC'
-                : isProPartner
-                  ? '#FDBA74'
-                  : theme.cardBorder,
-            },
-          ]}
-          onPress={() => {
-            setTargetUpgradeTier(
-              effectiveTier === 'premium'
-                ? 'premium'
-                : isProPartner
-                  ? 'premium'
-                  : 'pro'
-            );
-            setUpgradeModalVisible(true);
-          }}
-          activeOpacity={0.8}
-        >
-          <View style={styles.tierStripLeft}>
-            <Ionicons
-              name={
-                effectiveTier === 'premium'
-                  ? 'ribbon'
-                  : effectiveTier === 'pro'
-                    ? 'star'
-                    : 'shield-checkmark'
-              }
-              size={14}
-              color={
-                effectiveTier === 'premium'
-                  ? '#9333EA'
-                  : effectiveTier === 'pro'
-                    ? '#EA580C'
-                    : '#64748B'
-              }
-            />
-            <Text
-              style={[
-                styles.tierStripName,
-                {
-                  color:
-                    effectiveTier === 'premium'
-                      ? '#9333EA'
-                      : effectiveTier === 'pro'
-                        ? '#EA580C'
-                        : theme.textMain,
-                },
-              ]}
-            >
-              Pack {effectiveTier.toUpperCase()}
-            </Text>
-          </View>
 
-          <View style={styles.tierStripCta}>
-            <Text
-              style={[
-                styles.tierStripCtaText,
-                {
-                  color:
-                    effectiveTier === 'premium'
-                      ? '#9333EA'
-                      : '#4F46E5',
-                },
-              ]}
-            >
-              {effectiveTier === 'premium' ? 'Privilèges VIP' : 'Booster ma fiche'}
-            </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={13}
-              color={effectiveTier === 'premium' ? '#9333EA' : '#4F46E5'}
-            />
-          </View>
-        </TouchableOpacity>
       </View>
 
       {/* Barre d'onglets épurée : 1. Aperçu | 2. Fiche & Menu | 3. Performance */}
@@ -901,6 +860,8 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
         desc={eventDesc}
         theme={theme}
         isDark={isDark}
+        editingEventId={editingEventId}
+        onDeleteEvent={handleDeleteEvent}
         onSelectActivity={(act) => handleOpenEvent(act)}
         onCategoryChange={setEventCategory}
         onTitleChange={setEventTitle}

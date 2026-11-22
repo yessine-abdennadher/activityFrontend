@@ -36,10 +36,21 @@ export const PartnerPromosSection: React.FC<PartnerPromosSectionProps> = ({
   // Index de la page courante pour les dots de pagination carrousel
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // Filtrer les activités ayant une promotion active
-  const promoActivities = activities.filter(
-    (act) => act.promotion && act.promotion.isPromo
-  );
+  // Filtrer les activités ayant une promotion active ET non expirée
+  const nowTime = Date.now();
+  const promoActivities = React.useMemo(() => {
+    return activities.filter((act) => {
+      if (!act.promotion || !act.promotion.isPromo) return false;
+      if (act.promotion.isExpired) return false;
+      if (
+        act.promotion.validUntilDate &&
+        new Date(act.promotion.validUntilDate).getTime() < nowTime
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [activities, nowTime]);
 
   // Si aucune promo n'est encore enregistrée dans la base, alimenter avec 3 démos basées sur les établissements réels
   const displayList = promoActivities.length > 0

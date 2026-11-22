@@ -106,9 +106,13 @@ export interface ActivityEvent {
   image?: string;
   date?: string;
   time?: string;
+  startDate?: string;
+  endDate?: string;
   description?: string;
   category?: string; // music, food, party, art
   price?: number;
+  isArchived?: boolean;
+  isPast?: boolean;
 }
 
 export type PromoOfferType = 'percentage' | 'bogo' | 'bundle' | 'gift' | 'custom';
@@ -123,6 +127,8 @@ export interface ActivityPromotion {
   promoPrice?: number;
   promoLabel: string;
   validUntil?: string;
+  validUntilDate?: string;
+  isExpired?: boolean;
 }
 
 export type PartnerTier = 'standard' | 'pro' | 'premium';

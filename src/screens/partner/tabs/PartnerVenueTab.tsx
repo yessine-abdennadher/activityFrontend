@@ -28,7 +28,7 @@ interface PartnerVenueTabProps {
   onMenuPress: (activity: PartnerActivityItem) => void;
   onDeletePress: (activity: PartnerActivityItem) => void;
   onPromoPress: (activity: PartnerActivityItem) => void;
-  onEventPress: (activity: PartnerActivityItem) => void;
+  onEventPress: (activity: PartnerActivityItem, eventToEdit?: any) => void;
   onTogglePowerMode: (activity: PartnerActivityItem) => void;
 }
 
@@ -205,7 +205,112 @@ export const PartnerVenueTab: React.FC<PartnerVenueTabProps> = ({
                   </View>
                 </View>
 
-                {/* Zone 3 : 3 Boutons d'Action Ergonomiques (Modifier, Menu, Aperçu) */}
+                {/* Zone 3 : Promotion en cours si active */}
+                {Boolean(item.promotion?.isPromo) && (
+                  <TouchableOpacity
+                    style={[
+                      styles.promoBannerRow,
+                      {
+                        backgroundColor: item.promotion?.isExpired
+                          ? isDark ? '#1E293B' : '#F1F5F9'
+                          : isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+                        borderColor: item.promotion?.isExpired
+                          ? isDark ? '#334155' : '#CBD5E1'
+                          : isDark ? 'rgba(245, 158, 11, 0.3)' : '#FDE68A',
+                      },
+                    ]}
+                    onPress={() => onPromoPress(item)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.promoLeftCol}>
+                      <View style={styles.promoBadgeSmall}>
+                        <Ionicons name="pricetag" size={12} color="#D97706" />
+                        <Text style={styles.promoBadgeSmallText}>
+                          {item.promotion?.promoLabel || `-${item.promotion?.discountPercent}%`}
+                        </Text>
+                      </View>
+                      <Text style={[styles.promoValidityText, { color: theme.textMuted }]} numberOfLines={1}>
+                        {item.promotion?.isExpired ? 'Expirée' : item.promotion?.validUntil || 'Offre active'}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={14} color={theme.textMuted} />
+                  </TouchableOpacity>
+                )}
+
+                {/* Zone 4 : Événements associés */}
+                {Boolean(item.events && item.events.length > 0) && (
+                  <View style={styles.eventsBlock}>
+                    <View style={styles.eventsHeader}>
+                      <View style={styles.eventsHeaderTitleRow}>
+                        <Ionicons name="musical-notes" size={13} color="#7C3AED" />
+                        <Text style={[styles.eventsHeaderTitle, { color: theme.textMain }]}>
+                          Soirées & Événements ({item.events?.length})
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => onEventPress(item)}
+                        style={styles.addEventMiniBtn}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="add" size={13} color="#7C3AED" />
+                        <Text style={styles.addEventMiniText}>Ajouter</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {item.events?.map((evt, eIdx) => {
+                      const isPast = Boolean(evt.isPast);
+                      return (
+                        <TouchableOpacity
+                          key={evt._id || evt.id || `evt-${eIdx}`}
+                          style={[
+                            styles.eventItemRow,
+                            {
+                              backgroundColor: isDark ? '#1E1B4B' : '#FAF5FF',
+                              borderColor: isDark ? '#4338CA' : '#E9D5FF',
+                              opacity: isPast ? 0.65 : 1,
+                            },
+                          ]}
+                          onPress={() => onEventPress(item, evt)}
+                          activeOpacity={0.75}
+                        >
+                          <View style={styles.eventItemLeft}>
+                            <Ionicons
+                              name={evt.category === 'sport' ? 'football' : evt.category === 'food' ? 'restaurant' : 'musical-notes'}
+                              size={14}
+                              color="#7C3AED"
+                            />
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[
+                                  styles.eventItemTitle,
+                                  { color: theme.textMain },
+                                  isPast && { textDecorationLine: 'line-through' },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {evt.title}
+                              </Text>
+                              <Text style={[styles.eventItemDate, { color: theme.textMuted }]}>
+                                {evt.date || 'Date à venir'} {evt.time ? `à ${evt.time}` : ''}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <View style={styles.eventItemRight}>
+                            {isPast && (
+                              <View style={styles.pastBadge}>
+                                <Text style={styles.pastBadgeText}>Passé</Text>
+                              </View>
+                            )}
+                            <Ionicons name="create-outline" size={14} color="#7C3AED" />
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+
+                {/* Zone 5 : 3 Boutons d'Action Ergonomiques (Modifier, Menu, Aperçu) */}
                 <View style={[styles.venueActionsRow, { borderTopColor: theme.cardBorder }]}>
                   {/* Bouton 1 : Modifier la Fiche Générale */}
                   <TouchableOpacity
@@ -371,6 +476,114 @@ const styles = StyleSheet.create({
   metaDivider: {
     fontSize: 12,
     opacity: 0.5,
+  },
+  promoBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 14,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  promoLeftCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  promoBadgeSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  promoBadgeSmallText: {
+    color: '#B45309',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  promoValidityText: {
+    fontSize: 11,
+    fontWeight: '600',
+    flex: 1,
+  },
+  eventsBlock: {
+    marginHorizontal: 14,
+    marginBottom: 12,
+    gap: 6,
+  },
+  eventsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  eventsHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  eventsHeaderTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  addEventMiniBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  addEventMiniText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#7C3AED',
+  },
+  eventItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  eventItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  eventItemTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  eventItemDate: {
+    fontSize: 10.5,
+    marginTop: 1,
+  },
+  eventItemRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pastBadge: {
+    backgroundColor: 'rgba(100, 116, 139, 0.15)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  pastBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#64748B',
   },
   venueActionsRow: {
     flexDirection: 'row',

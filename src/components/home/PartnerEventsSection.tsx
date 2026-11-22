@@ -32,10 +32,23 @@ export const PartnerEventsSection: React.FC<PartnerEventsSectionProps> = ({
     event: ActivityEvent;
   } | null>(null);
 
-  // Filtrer les activités ayant des événements partenaires (ou afficher les meilleures soirées partenaires)
-  const activitiesWithEvents = activities.filter(
-    (act) => act.events && act.events.length > 0
-  );
+  // Filtrer uniquement les activités ayant des événements actifs et non expirés
+  const nowTime = Date.now();
+  const activitiesWithEvents = React.useMemo(() => {
+    const list: Activity[] = [];
+    for (const act of activities) {
+      if (!act.events || act.events.length === 0) continue;
+      const activeEvents = act.events.filter((evt) => {
+        if (evt.isArchived) return false;
+        if (evt.endDate && new Date(evt.endDate).getTime() < nowTime) return false;
+        return true;
+      });
+      if (activeEvents.length > 0) {
+        list.push({ ...act, events: activeEvents });
+      }
+    }
+    return list;
+  }, [activities, nowTime]);
 
   // Si aucune activité n'a d'événement dans la base pour le moment, créer une liste démo basée sur les partenaires existants
   const displayList = activitiesWithEvents.length > 0

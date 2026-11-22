@@ -185,6 +185,26 @@ export async function updatePartnerPromotion(
 }
 
 /**
+ * Désactiver / supprimer une promotion (Réservé Partenaire Pro)
+ */
+export async function deletePartnerPromotion(
+  activityId: string
+): Promise<PartnerActivityItem> {
+  const url = `${getApiBaseUrl()}/activities/partner/${activityId}/promotion`;
+  const response = await fetchWithSessionRefresh(url, {
+    method: 'DELETE',
+    headers: getHeaders(),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || 'Impossible de désactiver la promotion.');
+  }
+
+  return data.activity;
+}
+
+/**
  * Publier un événement spécial / soirée musicale (Réservé Partenaire Pro)
  */
 export async function addPartnerEvent(
@@ -197,6 +217,7 @@ export async function addPartnerEvent(
     description?: string;
     category?: string;
     price?: number;
+    startDate?: string;
   }
 ): Promise<PartnerActivityItem> {
   const url = `${getApiBaseUrl()}/activities/partner/${activityId}/events`;
@@ -209,6 +230,59 @@ export async function addPartnerEvent(
   const data = await response.json();
   if (!response.ok || !data.success) {
     throw new Error(data.message || "Impossible d'ajouter l'événement.");
+  }
+
+  return data.activity;
+}
+
+/**
+ * Modifier un événement existant (Réservé Partenaire Pro)
+ */
+export async function updatePartnerEvent(
+  activityId: string,
+  eventId: string,
+  event: {
+    title?: string;
+    image?: string;
+    date?: string;
+    time?: string;
+    description?: string;
+    category?: string;
+    price?: number;
+    startDate?: string;
+  }
+): Promise<PartnerActivityItem> {
+  const url = `${getApiBaseUrl()}/activities/partner/${activityId}/events/${eventId}`;
+  const response = await fetchWithSessionRefresh(url, {
+    method: 'PUT',
+    headers: getHeaders(),
+    body: JSON.stringify(event),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || "Impossible de modifier l'événement.");
+  }
+
+  return data.activity;
+}
+
+/**
+ * Supprimer un événement (Réservé Partenaire Pro)
+ */
+export async function deletePartnerEvent(
+  activityId: string,
+  eventId: string
+): Promise<PartnerActivityItem> {
+  const url = `${getApiBaseUrl()}/activities/partner/${activityId}/events/${eventId}`;
+  const response = await fetchWithSessionRefresh(url, {
+    method: 'DELETE',
+    headers: getHeaders(),
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || "Impossible de supprimer l'événement.");
   }
 
   return data.activity;
