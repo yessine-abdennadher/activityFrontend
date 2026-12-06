@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../../theme/theme';
 import { AppNotification } from '../../services/notificationService';
 import { useTranslation } from '../../hooks/useTranslation';
-import { getPremiumCardShadow, getColoredGlowShadow } from '../../utils/partnerTierTheme';
+import { getPremiumCardShadow } from '../../utils/partnerTierTheme';
 
 interface NotificationCardProps {
   notification: AppNotification;
@@ -34,10 +34,6 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
   };
 
   const premiumShadow = getPremiumCardShadow(isDark);
-  const unreadGlow =
-    !notification.read && !isDark
-      ? getColoredGlowShadow(notification.color || theme.primary, false)
-      : null;
 
   return (
     <TouchableOpacity
@@ -45,15 +41,18 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
         styles.card,
         premiumShadow,
         {
-          backgroundColor: theme.cardBg,
+          backgroundColor: notification.read
+            ? theme.cardBg
+            : isDark
+            ? 'rgba(56, 189, 248, 0.08)'
+            : '#F8FBFF',
           borderColor: notification.read
             ? premiumShadow.borderColor || theme.cardBorder
             : isDark
-            ? '#38BDF8'
-            : '#0284C7',
-          borderWidth: notification.read ? (premiumShadow.borderWidth ?? 1) : 1.5,
+            ? 'rgba(56, 189, 248, 0.35)'
+            : 'rgba(2, 132, 199, 0.28)',
+          borderWidth: 1,
         },
-        unreadGlow,
       ]}
       onPress={handlePress}
       activeOpacity={0.88}
@@ -115,19 +114,36 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
           </Text>
         </View>
 
-        {/* Bouton de suppression rapide ergonomique (44x44 pt hitSlop) */}
-        <TouchableOpacity
-          onPress={(e) => {
-            e.stopPropagation();
-            onDelete(notification.id);
-          }}
-          style={styles.deleteBtn}
-          accessibilityLabel={t('notifDelete')}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.6}
-        >
-          <Ionicons name="close" size={16} color={theme.textMuted} />
-        </TouchableOpacity>
+        {/* Actions rapides : Marquer comme lu + Supprimer */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {!notification.read && (
+            <TouchableOpacity
+              onPress={(e) => {
+                e.stopPropagation();
+                onToggleRead(notification.id);
+              }}
+              style={styles.deleteBtn}
+              accessibilityLabel={t('markAllRead') || 'Marquer comme lu'}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
+              activeOpacity={0.6}
+            >
+              <Ionicons name="checkmark-done-outline" size={16} color={theme.primary} />
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            onPress={(e) => {
+              e.stopPropagation();
+              onDelete(notification.id);
+            }}
+            style={styles.deleteBtn}
+            accessibilityLabel={t('notifDelete')}
+            hitSlop={{ top: 12, bottom: 12, left: 6, right: 12 }}
+            activeOpacity={0.6}
+          >
+            <Ionicons name="close" size={16} color={theme.textMuted} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* ── Corps du message ── */}

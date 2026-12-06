@@ -5,6 +5,9 @@ export interface ExploreFilterState {
   category: string;
   budget: string;
   distance: string;
+  intent?: string;
+  wifi?: boolean;
+  parking?: boolean;
 }
 
 export const INITIAL_EXPLORE_FILTERS: ExploreFilterState = {
@@ -12,13 +15,16 @@ export const INITIAL_EXPLORE_FILTERS: ExploreFilterState = {
   category: '',
   budget: '',
   distance: '',
+  intent: '',
+  wifi: false,
+  parking: false,
 };
 
 export function filterActivities(
   activities: Activity[],
   filters: ExploreFilterState
 ): Activity[] {
-  const { query, category, budget, distance } = filters;
+  const { query, category, budget, distance, intent, wifi, parking } = filters;
   const q = query.toLowerCase().trim();
 
   return activities.filter((activity) => {
@@ -47,6 +53,28 @@ export function filterActivities(
           ? activity.distanceKm <= 10
           : true));
 
-    return queryMatches && categoryMatches && budgetMatches && distanceMatches;
+    const intentMatches = !intent
+      ? true
+      : intent === 'study_work'
+      ? Boolean(activity.powerOutlets && (activity.wifiQuality === 'good' || activity.wifiQuality === 'excellent') && activity.noiseLevel === 'low')
+      : intent === 'match_tonight'
+      ? Boolean(activity.sportsBroadcast)
+      : intent === 'family'
+      ? Boolean(activity.familyFriendly)
+      : intent === 'nightlife'
+      ? Boolean(activity.liveMusic)
+      : intent === 'sports_activities'
+      ? Boolean((activity.sportTypes && activity.sportTypes.length > 0) || activity.category === 'sport')
+      : true;
+
+    const wifiMatches = !wifi
+      ? true
+      : ['fair', 'good', 'excellent'].includes(activity.wifiQuality || '');
+
+    const parkingMatches = !parking
+      ? true
+      : ['easy', 'limited'].includes(activity.parkingAccess || '');
+
+    return queryMatches && categoryMatches && budgetMatches && distanceMatches && intentMatches && wifiMatches && parkingMatches;
   });
 }

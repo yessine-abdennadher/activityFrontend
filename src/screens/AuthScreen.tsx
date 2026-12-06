@@ -17,10 +17,12 @@ import { AuthHeader } from './auth/AuthHeader';
 import { WelcomeAuthView } from './auth/WelcomeAuthView';
 import { LoginView } from './auth/LoginView';
 import { SignupView } from './auth/SignupView';
+import { ForgotPasswordView } from './auth/ForgotPasswordView';
+import { PartnerSignupView } from './auth/PartnerSignupView';
 import { AdminMfaChallengeView } from './auth/AdminMfaChallengeView';
 
 interface AuthScreenProps {
-  initialMode?: 'welcome' | 'login' | 'signup';
+  initialMode?: 'welcome' | 'login' | 'signup' | 'forgot' | 'partner-signup';
   onSuccess?: (user: AuthUser) => void;
   onBack?: () => void;
 }
@@ -30,16 +32,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onSuccess,
   onBack,
 }) => {
-  const { isDark } = usePreferences();
+  const { isDark, theme } = usePreferences();
   const toast = useToast();
   const { t } = useTranslation();
 
-  const [mode, setMode] = useState<'welcome' | 'login' | 'signup'>(initialMode);
-  const [selectedRole, setSelectedRole] = useState<'user' | 'partner'>('user');
+  const [mode, setMode] = useState<'welcome' | 'login' | 'signup' | 'forgot' | 'partner-signup'>(initialMode);
 
   // Form states
   const [fullName, setFullName] = useState('');
-  const [establishmentName, setEstablishmentName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -99,6 +99,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       setAuthError(null);
       return;
     }
+    if (mode === 'partner-signup') {
+      setMode('signup');
+      setAuthError(null);
+      return;
+    }
+    if (mode === 'forgot') {
+      setMode('login');
+      setAuthError(null);
+      return;
+    }
     if (mode === 'login' || mode === 'signup') {
       setMode('welcome');
       setAuthError(null);
@@ -126,12 +136,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
 
     if (mode === 'signup') {
-      if (selectedRole === 'partner') {
-        const msg = t('partnerSignupVerifiedFlow');
-        setAuthError(msg);
-        toast.error(msg, t('partnerSignupTitle'));
-        return;
-      }
       if (!fullName.trim()) {
         const msg = 'Veuillez renseigner votre nom complet.';
         setAuthError(msg);
@@ -210,7 +214,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Modern Pastel Wave Background */}
@@ -273,6 +277,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 setMode('signup');
                 setAuthError(null);
               }}
+              onForgotPassword={() => {
+                setMode('forgot');
+                setAuthError(null);
+                setAuthSuccess(null);
+              }}
               authError={authError}
               authSuccess={authSuccess}
               onClearError={() => setAuthError(null)}
@@ -280,14 +289,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             />
           )}
 
+          {mode === 'forgot' && (
+            <ForgotPasswordView
+              initialEmail={email}
+              isDark={isDark}
+              onBackToLogin={() => {
+                setMode('login');
+                setAuthError(null);
+              }}
+              onSuccessBackToLogin={(usedEmail, message) => {
+                setEmail(usedEmail);
+                setPassword('');
+                setAuthError(null);
+                setAuthSuccess(message);
+                setMode('login');
+              }}
+            />
+          )}
+
           {mode === 'signup' && (
             <SignupView
               fullName={fullName}
               setFullName={setFullName}
-              selectedRole={selectedRole}
-              setSelectedRole={setSelectedRole}
-              establishmentName={establishmentName}
-              setEstablishmentName={setEstablishmentName}
               email={email}
               setEmail={setEmail}
               password={password}
@@ -302,10 +325,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 setMode('login');
                 setAuthError(null);
               }}
+              onSwitchToPartnerSignup={() => {
+                setMode('partner-signup');
+                setAuthError(null);
+              }}
               authError={authError}
               authSuccess={authSuccess}
               onClearError={() => setAuthError(null)}
               isDark={isDark}
+            />
+          )}
+
+          {mode === 'partner-signup' && (
+            <PartnerSignupView
+              isDark={isDark}
+              onBackToClientSignup={() => {
+                setMode('signup');
+                setAuthError(null);
+              }}
+              onSuccess={(partnerUser) => {
+                toast.success(`Bienvenue ${partnerUser.name} !`, 'Espace Partenaire activé');
+                onSuccess?.(partnerUser);
+              }}
             />
           )}
         </View>

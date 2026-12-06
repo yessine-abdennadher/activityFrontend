@@ -14,6 +14,7 @@ import { usePreferences } from '../context/AppPreferencesContext';
 import { useTranslation } from '../hooks/useTranslation';
 import { AvatarPickerModal } from '../components/profile/AvatarPickerModal';
 import { PalettePickerModal } from '../components/profile/PalettePickerModal';
+import { EditProfileModal } from '../components/profile/EditProfileModal';
 import { APP_PALETTES } from '../theme/palettes';
 import { updateUserAvatar } from '../services/authService';
 import {
@@ -48,6 +49,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   const [avatarPickerVisible, setAvatarPickerVisible] = useState(false);
   const [palettePickerVisible, setPalettePickerVisible] = useState(false);
+  const [editProfileVisible, setEditProfileVisible] = useState(false);
+  const [editProfileTab, setEditProfileTab] = useState<'info' | 'password'>('info');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [isTestingNotif, setIsTestingNotif] = useState(false);
   const [locationServicesEnabled, setLocationServicesEnabled] = useState(true);
@@ -177,16 +180,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
           <View style={[styles.profileStatDivider, { backgroundColor: theme.cardBorder }]} />
           <View style={styles.profileStat}>
-            <Text style={[styles.profileStatValue, { color: theme.primary }]}>14</Text>
+            <Text style={[styles.profileStatValue, { color: theme.primary }]} numberOfLines={1}>
+              {currentUser?.city || 'Sfax'}
+            </Text>
             <Text style={[styles.profileStatLabel, { color: theme.textMuted }]}>
-              {language === 'ar' ? 'اكتشافات' : language === 'en' ? 'Explored' : 'Découvertes'}
+              {language === 'ar' ? 'المدينة' : language === 'en' ? 'City' : 'Ville'}
             </Text>
           </View>
           <View style={[styles.profileStatDivider, { backgroundColor: theme.cardBorder }]} />
           <View style={styles.profileStat}>
-            <Text style={[styles.profileStatValue, { color: theme.primary }]}>4.8</Text>
+            <Text style={[styles.profileStatValue, { color: theme.primary }]}>
+              {currentUser?.role === 'partner' ? 'PRO' : currentUser?.role === 'admin' ? 'ADMIN' : 'VIP'}
+            </Text>
             <Text style={[styles.profileStatLabel, { color: theme.textMuted }]}>
-              {language === 'ar' ? 'التقييم' : language === 'en' ? 'Rating' : 'Note moy.'}
+              {language === 'ar' ? 'الحساب' : language === 'en' ? 'Account' : 'Statut'}
             </Text>
           </View>
         </View>
@@ -423,6 +430,55 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </View>
           </TouchableOpacity>
 
+          {/* Mon Compte : Modifier Nom / Ville / Mot de passe */}
+          <TouchableOpacity
+            style={[
+              styles.settingRow,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.cardBorder,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+            onPress={() => {
+              setEditProfileTab('info');
+              setEditProfileVisible(true);
+            }}
+            activeOpacity={0.75}
+          >
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+              <Ionicons name="person-circle-outline" size={22} color={theme.primary} />
+              <Text style={[styles.settingText, { color: theme.textMain }]}>
+                {language === 'ar' ? 'تعديل المعلومات الشخصية' : language === 'en' ? 'Edit Profile Info' : 'Modifier mes informations'}
+              </Text>
+            </View>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textSub} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.settingRow,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.cardBorder,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+            onPress={() => {
+              setEditProfileTab('password');
+              setEditProfileVisible(true);
+            }}
+            activeOpacity={0.75}
+          >
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+              <Ionicons name="lock-closed-outline" size={22} color={theme.primary} />
+              <Text style={[styles.settingText, { color: theme.textMain }]}>
+                {language === 'ar' ? 'تغيير كلمة المرور' : language === 'en' ? 'Change Password' : 'Changer le mot de passe'}
+              </Text>
+            </View>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textSub} />
+          </TouchableOpacity>
+
           {/* Notifications Switch */}
           <View
             style={[
@@ -540,6 +596,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       <PalettePickerModal
         visible={palettePickerVisible}
         onClose={() => setPalettePickerVisible(false)}
+      />
+
+      <EditProfileModal
+        visible={editProfileVisible}
+        user={currentUser}
+        initialTab={editProfileTab}
+        onClose={() => setEditProfileVisible(false)}
+        onUpdated={onUpdateUser}
       />
     </ScrollView>
   );

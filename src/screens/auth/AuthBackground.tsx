@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { WIN_GRADIENTS } from '../../theme';
+import { WIN_COLORS, WIN_GRADIENTS } from '../../theme';
 
 interface AuthBackgroundProps {
   isDark?: boolean;
@@ -12,7 +12,11 @@ export const AuthBackground: React.FC<AuthBackgroundProps> = ({ isDark = false, 
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={isDark ? WIN_GRADIENTS.headerDark : WIN_GRADIENTS.pastelWave}
+        colors={
+          isDark
+            ? WIN_GRADIENTS.headerDark
+            : [WIN_COLORS.slate50, '#E0F2FE', '#EEF2FF']
+        }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.gradient}

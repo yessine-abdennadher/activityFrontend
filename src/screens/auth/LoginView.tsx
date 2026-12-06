@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { WIN_GRADIENTS } from '../../theme';
+import { usePreferences } from '../../context/AppPreferencesContext';
+import { WIN_COLORS, WIN_GRADIENTS } from '../../theme';
 import { SocialAuthRow } from './SocialAuthRow';
 import { InlineToast } from '../../components/ui/Toast';
 
@@ -24,6 +25,7 @@ interface LoginViewProps {
   onGooglePress: () => void;
   googleLoading: boolean;
   onSwitchToSignup: () => void;
+  onForgotPassword: () => void;
   authError: string | null;
   authSuccess: string | null;
   onClearError: () => void;
@@ -40,13 +42,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onGooglePress,
   googleLoading,
   onSwitchToSignup,
+  onForgotPassword,
   authError,
   authSuccess,
   onClearError,
   isDark = false,
 }) => {
+  const { language, theme } = usePreferences();
+  const isRTL = language === 'ar';
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+
+  const accentColor = isDark ? WIN_COLORS.cyanLight : WIN_COLORS.cyanDark;
+  const inputBg = isDark ? WIN_COLORS.darkSurface : WIN_COLORS.slate50;
+  const inputBorder = isDark ? WIN_COLORS.darkBorder : WIN_COLORS.slate200;
 
   return (
     <ScrollView
@@ -54,45 +63,77 @@ export const LoginView: React.FC<LoginViewProps> = ({
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      {/* Floating Card Sheet */}
-      <View style={[styles.card, isDark && styles.darkCard]}>
-        {/* Title & Subtitle */}
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.cardBg,
+            borderColor: theme.cardBorder,
+            borderTopWidth: isDark ? 1 : 0,
+          },
+        ]}
+      >
         <View style={styles.headerBlock}>
-          <Text style={[styles.title, isDark && styles.darkTitle]}>Welcome Back</Text>
-          <Text style={[styles.subtitle, isDark && styles.darkSub]}>
-            Ready to continue your journey? Your path is right here.
+          <Text style={[styles.title, { color: theme.textMain }]}>
+            {language === 'ar'
+              ? 'مرحباً بعودتك'
+              : language === 'en'
+                ? 'Welcome Back'
+                : 'Bon retour'}
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            {language === 'ar'
+              ? 'سجل الدخول لاكتشاف أفضل الأماكن والعروض القريبة منك.'
+              : language === 'en'
+                ? 'Sign in to continue exploring the best outings and deals.'
+                : 'Connectez-vous pour retrouver vos sorties, favoris et bons plans.'}
           </Text>
         </View>
 
-        {/* Form Inputs */}
         <View style={styles.form}>
-          {/* Email input */}
           <View style={styles.inputGroup}>
-            <View style={[styles.inputContainer, isDark && styles.darkInputContainer]}>
-              <Ionicons name="mail-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
+            <View
+              style={[
+                styles.inputContainer,
+                {
+                  backgroundColor: inputBg,
+                  borderColor: inputBorder,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                },
+              ]}
+            >
+              <Ionicons name="mail-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder="Enter email"
-                placeholderTextColor="#94A3B8"
+                placeholder={language === 'ar' ? 'البريد الإلكتروني' : language === 'en' ? 'Enter email' : 'Adresse email'}
+                placeholderTextColor={theme.textSub}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                style={[styles.input, isDark && styles.darkInput]}
+                style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
               />
             </View>
           </View>
 
-          {/* Password input */}
           <View style={styles.inputGroup}>
-            <View style={[styles.inputContainer, isDark && styles.darkInputContainer]}>
-              <Ionicons name="lock-closed-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
+            <View
+              style={[
+                styles.inputContainer,
+                {
+                  backgroundColor: inputBg,
+                  borderColor: inputBorder,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                },
+              ]}
+            >
+              <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder="Password"
-                placeholderTextColor="#94A3B8"
+                placeholder={language === 'ar' ? 'كلمة المرور' : language === 'en' ? 'Password' : 'Mot de passe'}
+                placeholderTextColor={theme.textSub}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
-                style={[styles.input, isDark && styles.darkInput]}
+                style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
               />
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
@@ -101,36 +142,52 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <Ionicons
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                   size={19}
-                  color="#94A3B8"
+                  color={theme.textMuted}
                 />
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Remember me & Forgot password */}
-          <View style={styles.optionsRow}>
+          <View style={[styles.optionsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <TouchableOpacity
-              style={styles.rememberRow}
+              style={[styles.rememberRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
               onPress={() => setRememberMe(!rememberMe)}
               activeOpacity={0.7}
             >
-              <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-                {rememberMe && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+              <View
+                style={[
+                  styles.checkbox,
+                  { borderColor: theme.textSub },
+                  rememberMe && { backgroundColor: accentColor, borderColor: accentColor },
+                ]}
+              >
+                {rememberMe && <Ionicons name="checkmark" size={13} color={WIN_COLORS.white} />}
               </View>
-              <Text style={[styles.rememberText, isDark && styles.darkSub]}>Remember me</Text>
+              <Text style={[styles.rememberText, { color: theme.textMuted }]}>
+                {language === 'ar'
+                  ? 'تذكرني'
+                  : language === 'en'
+                    ? 'Remember me'
+                    : 'Se souvenir de moi'}
+              </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity activeOpacity={0.7}>
-              <Text style={styles.forgotText}>Forgot password?</Text>
+            <TouchableOpacity onPress={onForgotPassword} activeOpacity={0.7}>
+              <Text style={[styles.forgotText, { color: accentColor }]}>
+                {language === 'ar'
+                  ? 'نسيت كلمة المرور؟'
+                  : language === 'en'
+                    ? 'Forgot password?'
+                    : 'Mot de passe oublié ?'}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Messages */}
           {authError && (
             <InlineToast
               message={authError}
               type="error"
-              title="Erreur de connexion"
+              title={language === 'ar' ? 'خطأ' : language === 'en' ? 'Login error' : 'Erreur de connexion'}
               onClose={onClearError}
             />
           )}
@@ -138,12 +195,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <InlineToast
               message={authSuccess}
               type="success"
-              title="Bienvenue !"
+              title={language === 'ar' ? 'تم بنجاح' : language === 'en' ? 'Welcome!' : 'Bienvenue !'}
               onClose={() => {}}
             />
           )}
 
-          {/* Gradient Log In Button */}
           <TouchableOpacity
             onPress={onSubmit}
             disabled={isLoading || googleLoading}
@@ -151,36 +207,42 @@ export const LoginView: React.FC<LoginViewProps> = ({
             style={styles.submitWrapper}
           >
             <LinearGradient
-              colors={WIN_GRADIENTS.buttonPrimary}
+              colors={WIN_GRADIENTS.buttonAccent}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.gradientBtn}
             >
               {isLoading ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={WIN_COLORS.white} />
               ) : (
-                <Text style={styles.submitBtnText}>Log In</Text>
+                <Text style={styles.submitBtnText}>
+                  {language === 'ar' ? 'دخول' : language === 'en' ? 'Log In' : 'Se connecter'}
+                </Text>
               )}
             </LinearGradient>
           </TouchableOpacity>
         </View>
 
-        {/* Social Login */}
         <SocialAuthRow
-          label="Sign in with"
+          label={language === 'ar' ? 'أو الدخول عبر' : language === 'en' ? 'Sign in with' : 'Ou continuer avec'}
           onGooglePress={onGooglePress}
           googleLoading={googleLoading}
           disabled={isLoading}
           isDark={isDark}
         />
 
-        {/* Switch to Signup */}
-        <View style={styles.footerRow}>
-          <Text style={[styles.footerText, isDark && styles.darkSub]}>
-            Don't have an account?{' '}
+        <View style={[styles.footerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <Text style={[styles.footerText, { color: theme.textMuted }]}>
+            {language === 'ar'
+              ? 'ليس لديك حساب؟ '
+              : language === 'en'
+                ? "Don't have an account? "
+                : 'Pas encore de compte ? '}
           </Text>
           <TouchableOpacity onPress={onSwitchToSignup} activeOpacity={0.7}>
-            <Text style={styles.switchLink}>Sign Up</Text>
+            <Text style={[styles.switchLink, { color: accentColor }]}>
+              {language === 'ar' ? 'إنشاء حساب' : language === 'en' ? 'Sign Up' : "S'inscrire"}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -195,7 +257,6 @@ const styles = StyleSheet.create({
     paddingTop: 40,
   },
   card: {
-    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
     paddingHorizontal: 24,
@@ -207,11 +268,6 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     elevation: 10,
   },
-  darkCard: {
-    backgroundColor: '#0F172A',
-    borderColor: '#1E293B',
-    borderTopWidth: 1,
-  },
   headerBlock: {
     alignItems: 'center',
     marginBottom: 20,
@@ -219,22 +275,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: '900',
-    color: '#0F172A',
     letterSpacing: -0.5,
     marginBottom: 6,
   },
-  darkTitle: {
-    color: '#FFFFFF',
-  },
   subtitle: {
     fontSize: 13,
-    color: '#64748B',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     paddingHorizontal: 16,
-  },
-  darkSub: {
-    color: '#94A3B8',
   },
   form: {
     gap: 14,
@@ -243,40 +291,27 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   inputContainer: {
-    flexDirection: 'row',
     alignItems: 'center',
     height: 52,
     borderRadius: 16,
-    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 16,
-  },
-  darkInputContainer: {
-    backgroundColor: '#1E293B',
-    borderColor: '#334155',
+    paddingHorizontal: 14,
   },
   inputIcon: {
-    marginRight: 10,
+    marginHorizontal: 6,
   },
   input: {
     flex: 1,
     fontSize: 14,
-    color: '#0F172A',
     fontWeight: '500',
   },
-  darkInput: {
-    color: '#FFFFFF',
-  },
   optionsRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 2,
     marginBottom: 4,
   },
   rememberRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
@@ -285,31 +320,24 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: '#94A3B8',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: '#818CF8',
-    borderColor: '#818CF8',
   },
   rememberText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
   },
   forgotText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#6366F1',
   },
   submitWrapper: {
     borderRadius: 999,
     overflow: 'hidden',
     marginTop: 6,
-    shadowColor: '#C084FC',
+    shadowColor: WIN_COLORS.blue,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.3,
     shadowRadius: 12,
     elevation: 6,
   },
@@ -319,25 +347,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitBtnText: {
-    color: '#FFFFFF',
+    color: WIN_COLORS.white,
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
   footerRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
   },
   footerText: {
     fontSize: 13,
-    color: '#64748B',
     fontWeight: '500',
   },
   switchLink: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#6366F1',
   },
 });

@@ -80,6 +80,17 @@ export interface Activity {
   instagram?: string;
   facebook?: string;
   mapsUrl?: string;
+  district?: string;
+  parkingAccess?: 'easy' | 'limited' | 'none';
+  wifiQuality?: 'poor' | 'fair' | 'good' | 'excellent';
+  powerOutlets?: boolean;
+  noiseLevel?: 'low' | 'moderate' | 'high';
+  familyFriendly?: boolean;
+  kidsArea?: boolean;
+  smokeFree?: boolean;
+  sportsBroadcast?: boolean;
+  liveMusic?: boolean;
+  sportTypes?: string[];
 }
 
 export interface LoyaltyProgramConfig {
@@ -190,6 +201,7 @@ export interface AuthUser {
   name: string;
   email: string;
   avatar: string;
+  bio?: string;
   city?: string;
   provider?: 'google' | 'email';
   role: UserRole;

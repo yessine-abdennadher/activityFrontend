@@ -48,9 +48,34 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
   isRTL,
   t,
 }) => {
-  const { query, category, budget, distance } = filters;
+  const { query, category, budget, distance, intent, wifi, parking } = filters;
 
-  const hasActiveFilters = Boolean(category || budget || distance || query);
+  const hasActiveFilters = Boolean(
+    category || budget || distance || query || intent || wifi || parking
+  );
+
+  const INTENT_OPTIONS = [
+    {
+      key: 'study_work',
+      icon: 'book-outline' as const,
+      label: language === 'ar' ? 'دراسة وعمل' : 'Étudier / Travailler',
+    },
+    {
+      key: 'match_tonight',
+      icon: 'football-outline' as const,
+      label: language === 'ar' ? 'مباريات اليوم' : 'Match ce soir',
+    },
+    {
+      key: 'family',
+      icon: 'people-outline' as const,
+      label: language === 'ar' ? 'عائلة' : 'En famille',
+    },
+    {
+      key: 'nightlife',
+      icon: 'musical-notes-outline' as const,
+      label: language === 'ar' ? 'سهرة وأجواء' : 'Soirée',
+    },
+  ];
 
   return (
     <View style={styles.container}>
@@ -200,6 +225,93 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
           </Text>
         </TouchableOpacity>
 
+        {/* Intentions Intelligentes */}
+        {INTENT_OPTIONS.map((opt) => {
+          const isSelected = intent === opt.key;
+          return (
+            <TouchableOpacity
+              key={opt.key}
+              onPress={() => onChangeFilters({ intent: isSelected ? '' : opt.key })}
+              style={[
+                styles.chip,
+                {
+                  borderColor: isSelected ? theme.primary : theme.cardBorder,
+                  backgroundColor: isSelected ? theme.primary : theme.cardBg,
+                },
+              ]}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={opt.icon}
+                size={14}
+                color={isSelected ? '#FFFFFF' : theme.primary}
+              />
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: isSelected ? '#FFFFFF' : theme.textMain },
+                ]}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+
+        {/* Filtre Wi-Fi */}
+        <TouchableOpacity
+          onPress={() => onChangeFilters({ wifi: !wifi })}
+          style={[
+            styles.chip,
+            {
+              borderColor: wifi ? theme.primary : theme.cardBorder,
+              backgroundColor: wifi ? theme.primary : theme.cardBg,
+            },
+          ]}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="wifi-outline"
+            size={14}
+            color={wifi ? '#FFFFFF' : theme.primary}
+          />
+          <Text
+            style={[
+              styles.chipText,
+              { color: wifi ? '#FFFFFF' : theme.textMain },
+            ]}
+          >
+            Wi-Fi
+          </Text>
+        </TouchableOpacity>
+
+        {/* Filtre Parking */}
+        <TouchableOpacity
+          onPress={() => onChangeFilters({ parking: !parking })}
+          style={[
+            styles.chip,
+            {
+              borderColor: parking ? theme.primary : theme.cardBorder,
+              backgroundColor: parking ? theme.primary : theme.cardBg,
+            },
+          ]}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="car-outline"
+            size={14}
+            color={parking ? '#FFFFFF' : theme.primary}
+          />
+          <Text
+            style={[
+              styles.chipText,
+              { color: parking ? '#FFFFFF' : theme.textMain },
+            ]}
+          >
+            Parking
+          </Text>
+        </TouchableOpacity>
+
         {/* Réinitialiser les filtres si actifs */}
         {hasActiveFilters && (
           <TouchableOpacity
@@ -209,6 +321,9 @@ export const ExploreFilterBar: React.FC<ExploreFilterBarProps> = ({
                 category: '',
                 budget: '',
                 distance: '',
+                intent: '',
+                wifi: false,
+                parking: false,
               })
             }
             style={[

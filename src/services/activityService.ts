@@ -170,6 +170,17 @@ function mapActivity(raw: Record<string, unknown>): Activity {
     facebook: (raw.facebook as string) || undefined,
     mapsUrl: (raw.mapsUrl as string) || undefined,
     loyaltyProgram: raw.loyaltyProgram ? (raw.loyaltyProgram as any) : undefined,
+    district: (raw.district as string) || undefined,
+    parkingAccess: (raw.parkingAccess as any) || undefined,
+    wifiQuality: (raw.wifiQuality as any) || undefined,
+    powerOutlets: raw.powerOutlets !== undefined ? Boolean(raw.powerOutlets) : undefined,
+    noiseLevel: (raw.noiseLevel as any) || undefined,
+    familyFriendly: raw.familyFriendly !== undefined ? Boolean(raw.familyFriendly) : undefined,
+    kidsArea: raw.kidsArea !== undefined ? Boolean(raw.kidsArea) : undefined,
+    smokeFree: raw.smokeFree !== undefined ? Boolean(raw.smokeFree) : undefined,
+    sportsBroadcast: raw.sportsBroadcast !== undefined ? Boolean(raw.sportsBroadcast) : undefined,
+    liveMusic: raw.liveMusic !== undefined ? Boolean(raw.liveMusic) : undefined,
+    sportTypes: Array.isArray(raw.sportTypes) ? (raw.sportTypes as string[]) : undefined,
   };
 }
 

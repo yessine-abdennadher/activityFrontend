@@ -1,6 +1,9 @@
 import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { usePreferences } from '../../context/AppPreferencesContext';
+import { WIN_COLORS, WIN_GRADIENTS } from '../../theme';
 
 interface WelcomeAuthViewProps {
   onGoToLogin: () => void;
@@ -15,58 +18,119 @@ export const WelcomeAuthView: React.FC<WelcomeAuthViewProps> = ({
   onSkip,
   isDark = false,
 }) => {
+  const { language, theme } = usePreferences();
+  const isRTL = language === 'ar';
+
+  const titleText =
+    language === 'ar'
+      ? 'مرحباً بك في تفرهيدة'
+      : language === 'en'
+        ? 'Welcome to Tfarhida'
+        : 'Bienvenue sur Tfarhida';
+
+  const subtitleText =
+    language === 'ar'
+      ? 'اكتشف أفضل المقاهي والمطاعم والأنشطة الترفيهية في تونس بسهولة.'
+      : language === 'en'
+        ? 'Discover and book the best outings, cafes and activities in Tunisia.'
+        : 'Découvrez les meilleurs cafés, restaurants et sorties près de chez vous en Tunisie.';
+
+  const createLabel =
+    language === 'ar'
+      ? 'إنشاء حساب'
+      : language === 'en'
+        ? 'Create Account'
+        : 'Créer un compte';
+
+  const loginLabel =
+    language === 'ar' ? 'تسجيل الدخول' : language === 'en' ? 'Log In' : 'Se connecter';
+
+  const skipLabel =
+    language === 'ar'
+      ? 'المتابعة كزائر'
+      : language === 'en'
+        ? 'Continue as guest'
+        : "Continuer en tant qu'invité";
+
   return (
     <View style={styles.container}>
       {/* Top Header Block */}
       <View style={styles.headerBlock}>
-        <Text style={[styles.title, isDark && styles.darkText]}>Welcome =)</Text>
-        <Text style={[styles.subtitle, isDark && styles.darkSub]}>
-          Hi there! We're here to help you explore and book the best experiences in Tunisia.
-          {'\n'}The choice is yours: Log in or create an account.
-        </Text>
+        <Text style={[styles.title, { color: theme.textMain }]}>{titleText}</Text>
+        <Text style={[styles.subtitle, { color: theme.textMuted }]}>{subtitleText}</Text>
       </View>
 
-      {/* Centerpiece Hero Visual (Inspired by modern minimal aesthetic) */}
+      {/* Centerpiece Hero Visual */}
       <View style={styles.centerpiece}>
-        <View style={styles.brandHeroCard}>
+        <View
+          style={[
+            styles.brandHeroCard,
+            {
+              backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.72)',
+              borderColor: isDark ? WIN_COLORS.darkBorder : 'rgba(2, 132, 199, 0.22)',
+              shadowColor: WIN_COLORS.cyanDark,
+            },
+          ]}
+        >
           <Image
             source={require('../../assets/logo.png')}
             style={styles.heroLogo}
             resizeMode="contain"
           />
-          <View style={styles.taglineBadge}>
-            <Ionicons name="sparkles" size={14} color="#7C3AED" />
-            <Text style={styles.taglineText}>MCHINA · SORTIES & BONS PLANS</Text>
+          <View
+            style={[
+              styles.taglineBadge,
+              {
+                backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+                borderColor: isDark ? WIN_COLORS.darkBorder : 'rgba(2, 132, 199, 0.16)',
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+          >
+            <Ionicons name="sparkles" size={14} color={WIN_COLORS.cyanDark} />
+            <Text style={[styles.taglineText, { color: isDark ? WIN_COLORS.cyanLight : WIN_COLORS.cyanDark }]}>
+              TFARHIDA · SORTIES & BONS PLANS
+            </Text>
           </View>
         </View>
       </View>
 
       {/* Bottom Action Buttons */}
       <View style={styles.actionsBlock}>
-        {/* Primary Solid Button: Create Account */}
         <TouchableOpacity
-          style={styles.createAccountBtn}
+          style={styles.createAccountWrapper}
           onPress={onGoToSignup}
           activeOpacity={0.85}
         >
-          <Text style={styles.createAccountText}>Create Account</Text>
+          <LinearGradient
+            colors={WIN_GRADIENTS.buttonAccent}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.createAccountBtn}
+          >
+            <Text style={styles.createAccountText}>{createLabel}</Text>
+          </LinearGradient>
         </TouchableOpacity>
 
-        {/* Secondary Outlined Button: Log In */}
         <TouchableOpacity
-          style={styles.loginBtn}
+          style={[
+            styles.loginBtn,
+            {
+              backgroundColor: isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.86)',
+              borderColor: isDark ? 'rgba(56, 189, 248, 0.4)' : 'rgba(2, 132, 199, 0.28)',
+            },
+          ]}
           onPress={onGoToLogin}
           activeOpacity={0.85}
         >
-          <Text style={styles.loginText}>Log In</Text>
+          <Text style={[styles.loginText, { color: isDark ? WIN_COLORS.white : WIN_COLORS.slate900 }]}>
+            {loginLabel}
+          </Text>
         </TouchableOpacity>
 
-        {/* Optional Skip / Explore */}
         {onSkip && (
           <TouchableOpacity onPress={onSkip} style={styles.skipBtn} activeOpacity={0.7}>
-            <Text style={[styles.skipText, isDark && styles.darkSub]}>
-              Continuer en tant qu'invité
-            </Text>
+            <Text style={[styles.skipText, { color: theme.textMuted }]}>{skipLabel}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -87,25 +151,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   title: {
-    fontSize: 32,
+    fontSize: 30,
     fontWeight: '900',
-    color: '#0F172A',
     letterSpacing: -0.5,
     marginBottom: 10,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,
-    color: '#475569',
     textAlign: 'center',
-    lineHeight: 20,
+    lineHeight: 21,
     fontWeight: '500',
-  },
-  darkText: {
-    color: '#FFFFFF',
-  },
-  darkSub: {
-    color: '#CBD5E1',
   },
   centerpiece: {
     flex: 1,
@@ -114,80 +170,69 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   brandHeroCard: {
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+    width: 230,
+    height: 230,
+    borderRadius: 115,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.75)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#C084FC',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 24,
     elevation: 8,
   },
   heroLogo: {
-    width: 110,
-    height: 110,
+    width: 116,
+    height: 116,
   },
   taglineBadge: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
     marginTop: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
   },
   taglineText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#7C3AED',
     letterSpacing: 0.5,
   },
   actionsBlock: {
     width: '100%',
     gap: 12,
   },
-  createAccountBtn: {
-    height: 56,
+  createAccountWrapper: {
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    shadowColor: WIN_COLORS.blue,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  createAccountBtn: {
+    height: 54,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 4,
   },
   createAccountText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: WIN_COLORS.white,
     letterSpacing: 0.2,
   },
   loginBtn: {
-    height: 56,
+    height: 54,
     borderRadius: 999,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   loginText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
     letterSpacing: 0.2,
   },
   skipBtn: {
@@ -196,7 +241,6 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 13,
-    color: '#64748B',
     fontWeight: '600',
     textDecorationLine: 'underline',
   },

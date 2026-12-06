@@ -294,6 +294,97 @@ export async function loginWithGoogle(idToken: string): Promise<AuthUser> {
   return mappedUser;
 }
 
+export async function forgotPassword(
+  email: string
+): Promise<{ message: string; devOtp?: string }> {
+  const response = await fetchAuthWithFallback('/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.message || "Impossible d'envoyer le code de réinitialisation.");
+  }
+  return payload;
+}
+
+export async function verifyResetOtp(
+  email: string,
+  otp: string
+): Promise<{ message: string }> {
+  const response = await fetchAuthWithFallback('/auth/verify-reset-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp }),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.message || 'Code de vérification invalide ou expiré.');
+  }
+  return payload;
+}
+
+export async function resetPassword(
+  email: string,
+  otp: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  const response = await fetchAuthWithFallback('/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp, newPassword }),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.message || 'Impossible de réinitialiser le mot de passe.');
+  }
+  return payload;
+}
+
+export async function sendPartnerOtp(data: {
+  managerName: string;
+  email: string;
+  establishmentName: string;
+  whatsapp: string;
+  city?: string;
+  plan?: 'standard' | 'pro' | 'premium';
+}): Promise<{ message: string; devOtp?: string }> {
+  requireNativeAuthentication();
+  const response = await fetchAuthWithFallback('/auth/partner/send-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.message || "Impossible d'envoyer le code partenaire.");
+  }
+  return payload;
+}
+
+export async function verifyPartnerOtp(data: {
+  email: string;
+  otp: string;
+  password: string;
+}): Promise<AuthUser> {
+  requireNativeAuthentication();
+  const response = await fetchAuthWithFallback('/auth/partner/verify-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.message || 'Code OTP invalide ou expiré.');
+  }
+  const token = payload.accessToken || payload.token;
+  const refresh = payload.refreshToken || null;
+  const mappedUser = mapUser(payload.user);
+  await persistSession(token, refresh, mappedUser);
+  return mappedUser;
+}
+
 export async function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   if (!refreshToken) return null;
@@ -398,6 +489,65 @@ export async function updateUserAvatar(newAvatarUrl: string): Promise<AuthUser |
     console.error('[authService] Erreur mise à jour avatar:', err);
     return null;
   }
+}
+
+/**
+ * Met à jour les informations du profil (nom, ville, bio, nom d'établissement)
+ */
+export async function updateUserProfile(updates: {
+  name?: string;
+  city?: string;
+  bio?: string;
+  establishmentName?: string;
+}): Promise<AuthUser> {
+  if (!accessToken) {
+    throw new Error('Session expirée. Veuillez vous reconnecter.');
+  }
+
+  const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/auth/profile`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(updates),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.user) {
+    throw new Error(data.message || 'Impossible de mettre à jour le profil.');
+  }
+
+  const mapped = mapUser(data.user);
+  await Storage.setJson(STORAGE_KEYS.CURRENT_USER, mapped);
+  return mapped;
+}
+
+/**
+ * Modifie le mot de passe de l'utilisateur authentifié
+ */
+export async function changeUserPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ success: boolean; message: string }> {
+  if (!accessToken) {
+    throw new Error('Session expirée. Veuillez vous reconnecter.');
+  }
+
+  const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/auth/change-password`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || 'Impossible de modifier le mot de passe.');
+  }
+  return { success: true, message: data.message || 'Mot de passe mis à jour avec succès.' };
 }
 
 /**
