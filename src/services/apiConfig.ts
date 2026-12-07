@@ -23,13 +23,13 @@ const getDefaultApiUrl = (): string => {
   if (envUrl) {
     return envUrl;
   }
-  if (IS_PROD_BUILD && Platform.OS !== 'web') {
-    throw new Error('[apiConfig] EXPO_PUBLIC_API_URL (https://) est obligatoire en build de production.');
-  }
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const host = window.location.hostname || 'localhost';
     const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
     return `${protocol}//${host}:${SERVER_PORT}/api`;
+  }
+  if (IS_PROD_BUILD) {
+    return '';
   }
   // Sur appareil Android (physique sur le réseau Wi-Fi local ou émulateur) en développement uniquement
   return `http://${SERVER_IP}:${SERVER_PORT}/api`;
@@ -40,6 +40,11 @@ let currentApiUrl = getDefaultApiUrl();
 export const API_BASE_URL = currentApiUrl;
 
 export function getApiBaseUrl(): string {
+  if (IS_PROD_BUILD && Platform.OS !== 'web') {
+    if (!currentApiUrl || !currentApiUrl.startsWith('https://')) {
+      throw new Error('[apiConfig] EXPO_PUBLIC_API_URL (https://) est obligatoire en build de production.');
+    }
+  }
   if (Platform.OS === 'web' && typeof window !== 'undefined' && currentApiUrl.includes('192.168.')) {
     const host = window.location.hostname || 'localhost';
     return `http://${host}:${SERVER_PORT}/api`;

@@ -64,9 +64,10 @@ export function useChatbot(): UseChatbotReturn {
               : `${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2, '0')}`;
 
             return {
-              id: m.id || `session-msg-${idx}-${Date.now()}`,
+              id: m._id || m.id || `session-msg-${idx}-${Date.now()}`,
               sender: m.sender || 'bot',
               text: m.text,
+              introText: m.introText || m.metadata?.introText,
               time: timeStr,
               suggestions: m.suggestions,
               cards: m.metadata?.cards,
@@ -278,9 +279,10 @@ export function useChatbot(): UseChatbotReturn {
 
       if (Array.isArray(newSession.messages) && newSession.messages.length > 0) {
         const mapped: ChatbotMessage[] = newSession.messages.map((m: any, idx: number) => ({
-          id: m.id || `session-msg-${idx}-${Date.now()}`,
+          id: m._id || m.id || `session-msg-${idx}-${Date.now()}`,
           sender: m.sender || 'bot',
           text: m.text,
+          introText: m.introText || m.metadata?.introText,
           time: `${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2, '0')}`,
           suggestions: m.suggestions,
           cards: m.metadata?.cards,
@@ -356,9 +358,10 @@ export function useChatbot(): UseChatbotReturn {
             ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : `${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2, '0')}`);
         return {
-          id: m.id || `hist-msg-${idx}-${Date.now()}`,
+          id: m._id || m.id || `hist-msg-${idx}-${Date.now()}`,
           sender: m.sender || 'bot',
           text: m.text,
+          introText: m.introText || m.metadata?.introText,
           time: timeStr,
           suggestions: m.suggestions,
           cards: m.cards || m.metadata?.cards,
