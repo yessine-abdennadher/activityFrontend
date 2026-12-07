@@ -8,16 +8,21 @@ import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferences } from '../../../context/AppPreferencesContext';
+import { activityActionService } from '../../../services/activityActionService';
 import type { ChatCardItem } from '../types/chatbot.types';
 
 interface ChatbotRecommendationCardProps {
   card: ChatCardItem;
   onPress?: (id: string) => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: (id: string) => void;
 }
 
 export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps> = ({
   card,
   onPress,
+  isFavorite = false,
+  onToggleFavorite,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const [imageError, setImageError] = React.useState(false);
@@ -136,6 +141,28 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
           ) : null}
         </View>
 
+        {/* Badges temps réel : Courant confirmé & Fidélité VIP */}
+        {(card.powerConfirmed || card.loyaltyProgram?.isActive) && (
+          <View style={[styles.amenitiesRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {card.powerConfirmed ? (
+              <View style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#ECFDF5', flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                <Ionicons name="flash" size={11} color="#059669" />
+                <Text style={[styles.amenityText, { color: '#059669' }]}>
+                  {language === 'ar' ? 'كهرباء مؤكدة' : language === 'en' ? 'Power on' : 'Courant confirmé'}
+                </Text>
+              </View>
+            ) : null}
+            {card.loyaltyProgram?.isActive ? (
+              <View style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : '#FFFBEB', flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                <Ionicons name="ribbon-outline" size={11} color="#D97706" />
+                <Text style={[styles.amenityText, { color: '#D97706' }]}>
+                  {language === 'ar' ? 'بطاقة VIP' : language === 'en' ? 'VIP Loyalty' : 'Fidélité VIP'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        )}
+
         {/* Tags d'équipements / caractéristiques */}
         {Array.isArray(card.amenities) && card.amenities.length > 0 && (
           <View style={[styles.amenitiesRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
@@ -152,6 +179,41 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
                 </Text>
               </View>
             ))}
+          </View>
+        )}
+
+        {/* Actions 1-Tap : WhatsApp, Itinéraire GPS, Favori */}
+        {(card.whatsapp || (card.coordinates?.latitude && card.coordinates?.longitude) || onToggleFavorite) && (
+          <View style={[styles.amenitiesRow, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 8 }]}>
+            {card.whatsapp ? (
+              <TouchableOpacity
+                style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
+                onPress={() => void activityActionService.openWhatsAppBooking({ whatsapp: card.whatsapp || undefined, activityName: card.name })}
+                accessibilityLabel={`WhatsApp ${card.name}`}
+              >
+                <Ionicons name="logo-whatsapp" size={13} color="#10B981" />
+                <Text style={[styles.amenityText, { color: '#059669' }]}>WhatsApp</Text>
+              </TouchableOpacity>
+            ) : null}
+            {card.coordinates?.latitude && card.coordinates?.longitude ? (
+              <TouchableOpacity
+                style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
+                onPress={() => void activityActionService.openMapNavigation({ latitude: card.coordinates!.latitude, longitude: card.coordinates!.longitude, label: card.name })}
+                accessibilityLabel={`GPS ${card.name}`}
+              >
+                <Ionicons name="navigate-outline" size={13} color="#2563EB" />
+                <Text style={[styles.amenityText, { color: '#2563EB' }]}>GPS</Text>
+              </TouchableOpacity>
+            ) : null}
+            {onToggleFavorite ? (
+              <TouchableOpacity
+                style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
+                onPress={() => onToggleFavorite(card.id)}
+                accessibilityLabel={`Favori ${card.name}`}
+              >
+                <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={13} color="#EF4444" />
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 

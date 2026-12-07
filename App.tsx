@@ -422,6 +422,47 @@ function MainContent({
                 setSelectedActivity(found);
               }
             }}
+            favoriteIds={favorites}
+            onToggleFavorite={toggleFav}
+            onExecuteAction={(action) => {
+              const params = action.params || {};
+              switch (action.actionType) {
+                case 'OPEN_INTERACTIVE_MAP':
+                  setMapVisible(true);
+                  break;
+                case 'OPEN_ACTIVITY_DETAIL': {
+                  const target = activities.find((a) => a.id === String(params.activityId || ''));
+                  if (target) setSelectedActivity(target);
+                  break;
+                }
+                case 'OPEN_PARTNER_DASHBOARD':
+                  if (currentUser?.role === 'partner') {
+                    setPartnerDashboardVisible(true);
+                  } else {
+                    setActiveTab('profile');
+                  }
+                  break;
+                case 'OPEN_FILTERS_MODAL':
+                  setActiveTab('explore');
+                  break;
+                case 'OPEN_TAB': {
+                  const tab = String(params.tab || 'explore');
+                  if (tab === 'map') {
+                    setMapVisible(true);
+                  } else if (tab === 'partner') {
+                    if (currentUser?.role === 'partner') setPartnerDashboardVisible(true);
+                    else setActiveTab('profile');
+                  } else if (tab === 'favorites' || tab === 'profile' || tab === 'explore' || tab === 'home') {
+                    setActiveTab(tab);
+                  } else {
+                    setActiveTab('explore');
+                  }
+                  break;
+                }
+                default:
+                  setActiveTab('home');
+              }
+            }}
           />
         )}
 

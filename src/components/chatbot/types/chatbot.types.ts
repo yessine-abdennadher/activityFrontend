@@ -17,6 +17,23 @@ export interface ChatCardItem {
   priceLevel?: string | number;
   address?: string;
   amenities?: string[];
+  powerBackupMode?: boolean;
+  powerConfirmed?: boolean;
+  powerLastReportStatus?: 'light_on' | 'light_off' | null;
+  powerYesVotes?: number;
+  isOpenNow?: boolean | null;
+  reviewsCount?: number;
+  priceMin?: number | null;
+  priceMax?: number | null;
+  distanceKm?: number | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  coordinates?: { latitude: number; longitude: number } | null;
+  loyaltyProgram?: {
+    isActive: boolean;
+    requiredStamps?: number;
+    rewardLabel?: string;
+  } | null;
   matchScore?: number;
   promotion?: {
     isPromo: boolean;
@@ -64,6 +81,9 @@ export interface ChatbotMessage {
 export interface ChatbotScreenProps {
   onNavigateToHome?: () => void;
   onSelectActivityId?: (activityId: string) => void;
+  favoriteIds?: string[];
+  onToggleFavorite?: (activityId: string) => void;
+  onExecuteAction?: (action: ChatActionButton) => void;
 }
 
 export interface UseChatbotReturn {

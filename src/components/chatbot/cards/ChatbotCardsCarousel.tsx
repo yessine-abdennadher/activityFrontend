@@ -12,11 +12,15 @@ import type { ChatCardItem } from '../types/chatbot.types';
 interface ChatbotCardsCarouselProps {
   cards: ChatCardItem[];
   onSelectActivityId?: (id: string) => void;
+  favoriteIds?: string[];
+  onToggleFavorite?: (id: string) => void;
 }
 
 export const ChatbotCardsCarousel: React.FC<ChatbotCardsCarouselProps> = ({
   cards,
   onSelectActivityId,
+  favoriteIds = [],
+  onToggleFavorite,
 }) => {
   if (!Array.isArray(cards) || cards.length === 0) return null;
 
@@ -37,6 +41,8 @@ export const ChatbotCardsCarousel: React.FC<ChatbotCardsCarouselProps> = ({
             key={`card-item-${card.id}`}
             card={card}
             onPress={onSelectActivityId}
+            isFavorite={favoriteIds.includes(card.id)}
+            onToggleFavorite={onToggleFavorite}
           />
         ))}
       </ScrollView>

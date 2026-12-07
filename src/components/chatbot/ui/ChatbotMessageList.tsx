@@ -11,7 +11,7 @@ import { getAppFont } from '../../../theme/typography';
 import { ChatbotMessageBubble } from './ChatbotMessageBubble';
 import { ChatbotTypingIndicator } from './ChatbotTypingIndicator';
 import { KharjaBotOrb } from './KharjaBotOrb';
-import type { ChatbotMessage } from '../types/chatbot.types';
+import type { ChatbotMessage, ChatActionButton } from '../types/chatbot.types';
 
 interface ChatbotMessageListProps {
   messages: ChatbotMessage[];
@@ -21,6 +21,9 @@ interface ChatbotMessageListProps {
   onNavigateToHome?: () => void;
   onRetry?: (text: string) => void;
   onSendPrompt?: (text: string) => void;
+  favoriteIds?: string[];
+  onToggleFavorite?: (id: string) => void;
+  onExecuteAction?: (action: ChatActionButton) => void;
 }
 
 const STARTER_CARDS = {
@@ -52,6 +55,9 @@ export const ChatbotMessageList: React.FC<ChatbotMessageListProps> = ({
   onNavigateToHome,
   onRetry,
   onSendPrompt,
+  favoriteIds,
+  onToggleFavorite,
+  onExecuteAction,
 }) => {
   const { theme, language } = usePreferences();
   const isRTL = language === 'ar';
@@ -80,6 +86,9 @@ export const ChatbotMessageList: React.FC<ChatbotMessageListProps> = ({
             onNavigateToHome={onNavigateToHome}
             onRetry={onRetry}
             onSendPrompt={onSendPrompt}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={onToggleFavorite}
+            onExecuteAction={onExecuteAction}
           />
         )}
         contentContainerStyle={styles.content}

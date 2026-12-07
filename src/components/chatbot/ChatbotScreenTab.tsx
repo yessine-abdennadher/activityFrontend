@@ -18,6 +18,9 @@ import type { ChatbotScreenProps } from './types/chatbot.types';
 export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
   onNavigateToHome,
   onSelectActivityId,
+  favoriteIds,
+  onToggleFavorite,
+  onExecuteAction,
 }) => {
   const { theme } = usePreferences();
   const {
@@ -88,6 +91,9 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
         scrollViewRef={scrollViewRef}
         onSelectActivityId={onSelectActivityId}
         onNavigateToHome={onNavigateToHome}
+        favoriteIds={favoriteIds}
+        onToggleFavorite={onToggleFavorite}
+        onExecuteAction={onExecuteAction}
         onRetry={(txt) => sendMessage(txt)}
         onSendPrompt={(txt) => sendMessage(txt)}
       />

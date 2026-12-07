@@ -12,7 +12,15 @@ import { getAppFont } from '../../../theme/typography';
 import { chatbotService } from '../../../services/chatbotService';
 import { ChatbotCardsCarousel } from '../cards/ChatbotCardsCarousel';
 import { ChatbotOutingPlanCard } from '../cards/ChatbotOutingPlanCard';
-import type { ChatbotMessage } from '../types/chatbot.types';
+import type { ChatbotMessage, ChatActionButton } from '../types/chatbot.types';
+
+const ACTION_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
+  OPEN_INTERACTIVE_MAP: 'map-outline',
+  OPEN_FILTERS_MODAL: 'options-outline',
+  OPEN_PARTNER_DASHBOARD: 'storefront-outline',
+  OPEN_ACTIVITY_DETAIL: 'location-outline',
+  OPEN_TAB: 'compass-outline',
+};
 
 interface ChatbotMessageBubbleProps {
   message: ChatbotMessage;
@@ -20,6 +28,9 @@ interface ChatbotMessageBubbleProps {
   onNavigateToHome?: () => void;
   onRetry?: (text: string) => void;
   onSendPrompt?: (text: string) => void;
+  favoriteIds?: string[];
+  onToggleFavorite?: (id: string) => void;
+  onExecuteAction?: (action: ChatActionButton) => void;
 }
 
 export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
@@ -28,6 +39,9 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
   onNavigateToHome,
   onRetry,
   onSendPrompt,
+  favoriteIds = [],
+  onToggleFavorite,
+  onExecuteAction,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
@@ -146,26 +160,31 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
               {displayText}
             </Text>
 
-            {/* Boutons d'action backend (HELP_GENERAL / navigation) */}
+            {/* Boutons d'action backend (Deep Links / HELP_GENERAL) */}
             {Array.isArray(message.actionButtons) && message.actionButtons.length > 0 && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                {message.actionButtons.slice(0, 3).map((btn, i) => (
-                  <TouchableOpacity
-                    key={`act-btn-${i}`}
-                    style={[styles.actionCta, { backgroundColor: theme.primary }]}
-                    onPress={() => {
-                      if (btn.actionType === 'NAVIGATE_HOME' || !onSendPrompt) {
-                        onNavigateToHome?.();
-                      } else {
-                        onSendPrompt(btn.label);
-                      }
-                    }}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="compass-outline" size={14} color="#FFFFFF" />
-                    <Text style={styles.actionCtaText}>{btn.label}</Text>
-                  </TouchableOpacity>
-                ))}
+                {message.actionButtons.slice(0, 3).map((btn, i) => {
+                  const iconName = ACTION_ICON_MAP[btn.actionType] || 'compass-outline';
+                  return (
+                    <TouchableOpacity
+                      key={`act-btn-${i}`}
+                      style={[styles.actionCta, { backgroundColor: theme.primary }]}
+                      onPress={() => {
+                        if (onExecuteAction && ACTION_ICON_MAP[btn.actionType]) {
+                          onExecuteAction(btn);
+                        } else if (btn.actionType === 'NAVIGATE_HOME' || !onSendPrompt) {
+                          onNavigateToHome?.();
+                        } else {
+                          onSendPrompt(btn.label);
+                        }
+                      }}
+                      activeOpacity={0.85}
+                    >
+                      <Ionicons name={iconName} size={14} color="#FFFFFF" />
+                      <Text style={styles.actionCtaText}>{btn.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             )}
 
@@ -234,6 +253,8 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
           <ChatbotCardsCarousel
             cards={message.cards!}
             onSelectActivityId={onSelectActivityId}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={onToggleFavorite}
           />
         </View>
       )}

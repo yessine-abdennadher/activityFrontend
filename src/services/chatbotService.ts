@@ -353,7 +353,7 @@ export const chatbotService = {
       const historyEntry: ChatHistoryItem = {
         id: existingIndex >= 0 ? history[existingIndex].id : `chat-${item.sessionId}-${now}`,
         sessionId: item.sessionId,
-        sessionToken: item.sessionToken,
+        sessionToken: '',
         title: computedTitle,
         preview: previewText,
         updatedAt: now,
