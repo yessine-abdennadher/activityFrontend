@@ -110,6 +110,15 @@ async function apiChatFetch(
 }
 
 export const chatbotService = {
+  async getStoredSession(): Promise<{ sessionId: string; sessionToken: string } | null> {
+    const storedId = await Storage.getItem(STORAGE_KEYS.CHAT_SESSION_ID);
+    const storedToken = await Storage.getItem(STORAGE_KEYS.CHAT_SESSION_TOKEN);
+    if (storedId && storedToken) {
+      return { sessionId: storedId, sessionToken: storedToken };
+    }
+    return null;
+  },
+
   /**
    * Récupère la session active stockée ou en initialise une nouvelle auprès du serveur.
    * Récupère également le message d'accueil et les suggestions initiales du serveur.
