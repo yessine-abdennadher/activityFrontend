@@ -8,6 +8,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "test": "node --import ./src/__tests__/chatbot/rnTestLoader.mjs --test src/__tests__/chatbot/apiConfig.test.mjs src/__tests__/chatbot/storage.test.mjs src/__tests__/chatbot/chatbotService.test.mjs",
     "postinstall": "node scripts/patch-expo-notifications.js"
   },
   "dependencies": {

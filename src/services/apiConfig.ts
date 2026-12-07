@@ -47,7 +47,8 @@ export function getApiBaseUrl(): string {
   }
   if (Platform.OS === 'web' && typeof window !== 'undefined' && currentApiUrl.includes('192.168.')) {
     const host = window.location.hostname || 'localhost';
-    return `http://${host}:${SERVER_PORT}/api`;
+    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+    return `${protocol}//${host}:${SERVER_PORT}/api`;
   }
   return currentApiUrl;
 }
