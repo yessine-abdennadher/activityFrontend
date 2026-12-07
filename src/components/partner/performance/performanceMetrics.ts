@@ -87,13 +87,13 @@ export function buildDynamicOptimizationTip({
   if (!metrics.hasReviews) {
     return {
       title: 'Obtenez vos premiers avis clients',
-      body: 'Invitez vos clients fidèles à laisser une note sur Hamla : les fiches avec 5+ avis génèrent jusqu’à 3 fois plus de clics WhatsApp.',
+      body: 'Invitez vos clients fidèles à laisser une note sur Tfarhida : les fiches avec 5+ avis génèrent jusqu’à 3 fois plus de clics WhatsApp.',
     };
   }
   if (isPro && !metrics.activePromoActivity) {
     return {
       title: 'Activez votre privilège Promotion PRO',
-      body: 'Publiez une offre (-20%, 1+1 Offert ou Formule Duo) pour apparaître dans les Bons Plans de Hamla.',
+      body: 'Publiez une offre (-20%, 1+1 Offert ou Formule Duo) pour apparaître dans les Bons Plans de Tfarhida.',
     };
   }
   if (isPremium && metrics.totalEventsCount === 0) {
