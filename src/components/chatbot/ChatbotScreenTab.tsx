@@ -6,6 +6,8 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { usePreferences } from '../../context/AppPreferencesContext';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { OfflineBanner } from '../ui/OfflineBanner';
 import { activityActionService } from '../../services/activityActionService';
 import { useChatbot } from './hooks/useChatbot';
 import { ChatbotHeader } from './ui/ChatbotHeader';
@@ -24,6 +26,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
   onExecuteAction,
 }) => {
   const { theme } = usePreferences();
+  const { isOffline } = useNetworkStatus();
   const {
     messages,
     isTyping,
@@ -86,6 +89,8 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
         isTyping={isTyping}
       />
 
+      <OfflineBanner />
+
       {/* ── Zone de Messages & Cartes ── */}
       <ChatbotMessageList
         messages={messages}
@@ -122,7 +127,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
       <ChatbotSuggestionChips
         suggestions={activeSuggestions}
         onSelectSuggestion={(sug) => sendMessage(sug)}
-        disabled={isTyping}
+        disabled={isTyping || isOffline}
       />
 
       {/* ── Barre de Saisie Inférieure ── */}
@@ -130,7 +135,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
         value={inputVal}
         onChangeText={setInputVal}
         onSend={() => sendMessage()}
-        disabled={isTyping}
+        disabled={isTyping || isOffline}
       />
 
       {/* ── Tiroir / Modal d'Historique des Discussions (ScrollableModal) ── */}

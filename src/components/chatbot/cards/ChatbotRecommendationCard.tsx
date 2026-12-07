@@ -4,10 +4,11 @@
  */
 
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Image, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferences } from '../../../context/AppPreferencesContext';
+import { activityActionService } from '../../../services/activityActionService';
 import type { ChatCardItem } from '../types/chatbot.types';
 
 interface ChatbotRecommendationCardProps {
@@ -83,9 +84,11 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
 
         {/* Badge Promo / Événement (borné en largeur pour ne jamais écraser la catégorie) */}
         {card.promotion?.isPromo ? (
-          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: '#10B981', maxWidth: 116 }]}>
+          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: '#10B981', maxWidth: 126 }]}>
             <Text style={styles.priceBadgeText} numberOfLines={1} ellipsizeMode="tail">
-              {card.promotion.promoLabel || (card.promotion.discountPercent ? `-${card.promotion.discountPercent}%` : 'Promo')}
+              {card.promotion.promoPrice != null
+                ? `${card.promotion.promoPrice} DT${card.promotion.originalPrice != null ? ` (au lieu ${card.promotion.originalPrice})` : ''}`
+                : card.promotion.promoLabel || (card.promotion.discountPercent ? `-${card.promotion.discountPercent}%` : 'Promo')}
             </Text>
           </View>
         ) : card.events && card.events.length > 0 ? (
@@ -97,9 +100,15 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
         ) : null}
 
         {/* Badge Prix / Budget */}
-        {card.priceLevel ? (
+        {(card.priceMin != null || card.priceMax != null || card.priceLevel) ? (
           <View style={[styles.priceBadge, isRTL ? { left: 8 } : { right: 8 }]}>
-            <Text style={styles.priceBadgeText}>{card.priceLevel}</Text>
+            <Text style={styles.priceBadgeText}>
+              {card.priceMin != null && card.priceMax != null
+                ? `${card.priceMin}-${card.priceMax} DT`
+                : card.priceMin != null
+                ? `${card.priceMin} DT+`
+                : card.priceLevel}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -139,10 +148,53 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
               <Ionicons name="star" size={12} color="#F59E0B" />
               <Text style={[styles.ratingText, { color: theme.textMain }]}>
                 {Number(card.rating).toFixed(1)}
+                {typeof card.reviewsCount === 'number' && card.reviewsCount > 0 ? ` (${card.reviewsCount})` : ''}
               </Text>
             </View>
           ) : null}
         </View>
+
+        {/* Statut Ouvert/Fermé & Distance GPS */}
+        {(card.isOpenNow !== null && card.isOpenNow !== undefined) || card.distanceKm != null || card.promotion?.validUntil ? (
+          <View style={[styles.amenitiesRow, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 6 }]}>
+            {card.isOpenNow !== null && card.isOpenNow !== undefined ? (
+              <View
+                style={[
+                  styles.amenityPill,
+                  {
+                    backgroundColor: card.isOpenNow
+                      ? isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5'
+                      : isDark ? 'rgba(239,68,68,0.16)' : '#FEF2F2',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 3,
+                  },
+                ]}
+              >
+                <Ionicons name="time-outline" size={11} color={card.isOpenNow ? '#059669' : '#DC2626'} />
+                <Text style={[styles.amenityText, { color: card.isOpenNow ? '#059669' : '#DC2626' }]}>
+                  {card.isOpenNow
+                    ? language === 'ar' ? 'مفتوح' : language === 'en' ? 'Open' : 'Ouvert'
+                    : language === 'ar' ? 'مغلق' : language === 'en' ? 'Closed' : 'Fermé'}
+                </Text>
+              </View>
+            ) : null}
+            {card.distanceKm != null ? (
+              <View style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(59,130,246,0.14)' : '#EFF6FF' }]}>
+                <Text style={[styles.amenityText, { color: '#2563EB' }]}>
+                  {Number(card.distanceKm).toFixed(1)} km
+                </Text>
+              </View>
+            ) : null}
+            {card.promotion?.validUntil ? (
+              <View style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5' }]}>
+                <Text style={[styles.amenityText, { color: '#059669' }]} numberOfLines={1}>
+                  {language === 'ar' ? `حتى ${card.promotion.validUntil}` : `Jusqu'au ${card.promotion.validUntil}`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Badges temps réel : Courant confirmé & Fidélité VIP */}
         {(card.powerConfirmed || card.loyaltyProgram?.isActive) && (
@@ -152,6 +204,7 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
                 <Ionicons name="flash" size={11} color="#059669" />
                 <Text style={[styles.amenityText, { color: '#059669' }]}>
                   {language === 'ar' ? 'كهرباء مؤكدة' : language === 'en' ? 'Power on' : 'Courant confirmé'}
+                  {typeof card.powerYesVotes === 'number' && card.powerYesVotes > 0 ? ` (${card.powerYesVotes})` : ''}
                 </Text>
               </View>
             ) : null}
@@ -185,9 +238,21 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
           </View>
         )}
 
-        {/* Actions 1-Tap : WhatsApp, Itinéraire GPS, Favori */}
-        {((card.whatsapp && onOpenWhatsApp) || (card.coordinates?.latitude && card.coordinates?.longitude && onOpenDirections) || onToggleFavorite) && (
+        {/* Actions 1-Tap : Appel, WhatsApp, Itinéraire GPS, Menu, Favori */}
+        {(card.phone || (card.whatsapp && onOpenWhatsApp) || (card.coordinates?.latitude && card.coordinates?.longitude && onOpenDirections) || card.hasMenu || card.menuPdfUrl || onToggleFavorite) && (
           <View style={[styles.amenitiesRow, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 8 }]}>
+            {card.phone ? (
+              <TouchableOpacity
+                style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(14,165,233,0.16)' : '#F0F9FF', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
+                onPress={() => void activityActionService.callVenue(card.phone || undefined, card.name)}
+                accessibilityLabel={`Appeler ${card.name}`}
+              >
+                <Ionicons name="call-outline" size={13} color="#0284C7" />
+                <Text style={[styles.amenityText, { color: '#0284C7' }]}>
+                  {language === 'ar' ? 'اتصال' : language === 'en' ? 'Call' : 'Appeler'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             {card.whatsapp && onOpenWhatsApp ? (
               <TouchableOpacity
                 style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
@@ -206,6 +271,24 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
               >
                 <Ionicons name="navigate-outline" size={13} color="#2563EB" />
                 <Text style={[styles.amenityText, { color: '#2563EB' }]}>GPS</Text>
+              </TouchableOpacity>
+            ) : null}
+            {(card.hasMenu || card.menuPdfUrl) ? (
+              <TouchableOpacity
+                style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(139,92,246,0.16)' : '#F5F3FF', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
+                onPress={() => {
+                  if (card.menuPdfUrl) {
+                    void Linking.openURL(card.menuPdfUrl);
+                  } else {
+                    onPress?.(card.id);
+                  }
+                }}
+                accessibilityLabel={`Menu ${card.name}`}
+              >
+                <Ionicons name="restaurant-outline" size={13} color="#7C3AED" />
+                <Text style={[styles.amenityText, { color: '#7C3AED' }]}>
+                  {language === 'ar' ? 'القائمة' : 'Menu'}
+                </Text>
               </TouchableOpacity>
             ) : null}
             {onToggleFavorite ? (

@@ -13,19 +13,23 @@ interface MapScreenProps {
   activities: Activity[];
   onNavigate: (screen: string) => void;
   onSelectActivity: (activity: Activity) => void;
+  initialCategory?: string;
+  initialCity?: string;
 }
 
 export const MapScreen: React.FC<MapScreenProps> = ({
   activities,
   onNavigate,
   onSelectActivity,
+  initialCategory,
+  initialCity,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const isRTL = language === 'ar';
 
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'all');
 
   const localizedCategories = useMemo(
     () => getLocalizedCategories(language),
@@ -40,9 +44,12 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   }, [activities]);
 
   const filteredActivities = useMemo(() => {
-    if (selectedCategory === 'all') return activities;
-    return activities.filter((a) => a.category === selectedCategory);
-  }, [activities, selectedCategory]);
+    return activities.filter((a) => {
+      const catOk = selectedCategory === 'all' || a.category === selectedCategory;
+      const cityOk = !initialCity || (a.city || '').toLowerCase() === initialCity.toLowerCase();
+      return catOk && cityOk;
+    });
+  }, [activities, selectedCategory, initialCity]);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>

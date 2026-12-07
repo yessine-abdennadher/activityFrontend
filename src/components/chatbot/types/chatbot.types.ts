@@ -20,6 +20,7 @@ export interface ChatCardItem {
   powerBackupMode?: boolean;
   powerConfirmed?: boolean;
   powerLastReportStatus?: 'light_on' | 'light_off' | null;
+  powerLastReportAt?: string | null;
   powerYesVotes?: number;
   isOpenNow?: boolean | null;
   reviewsCount?: number;
@@ -28,6 +29,15 @@ export interface ChatCardItem {
   distanceKm?: number | null;
   phone?: string | null;
   whatsapp?: string | null;
+  instagram?: string | null;
+  facebook?: string | null;
+  hasMenu?: boolean;
+  menuPdfUrl?: string | null;
+  topMenuItems?: Array<{
+    name: string;
+    nameAr?: string;
+    price?: number;
+  }>;
   coordinates?: { latitude: number; longitude: number } | null;
   loyaltyProgram?: {
     isActive: boolean;
@@ -40,6 +50,9 @@ export interface ChatCardItem {
     promoLabel?: string;
     discountPercent?: number;
     targetItem?: string;
+    promoPrice?: number | null;
+    originalPrice?: number | null;
+    validUntil?: string | null;
   } | null;
   events?: Array<{
     title: string;

@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../../context/AppPreferencesContext';
 import { getAppFont } from '../../../theme/typography';
@@ -27,6 +27,40 @@ const CATEGORY_LABELS: Record<string, { fr: string; en: string; ar: string; icon
   culture: { fr: 'Culture', en: 'Culture', ar: 'ثقافة', icon: 'film-outline' },
   'bien-etre': { fr: 'Bien-être', en: 'Wellness', ar: 'استجمام', icon: 'water-outline' },
 };
+
+export function formatOutingPlanShareText(steps: OutingPlanStep[], language = 'fr'): string {
+  const langKey = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
+  const header =
+    langKey === 'ar'
+      ? 'برنامج خرجتي على Tfarhida :'
+      : langKey === 'en'
+      ? 'My Tfarhida Outing Plan:'
+      : 'Mon programme de sortie sur Tfarhida :';
+
+  let totalPrice = 0;
+  const lines = steps.map((step, idx) => {
+    const meta = CATEGORY_LABELS[String(step.category || '').toLowerCase()];
+    const catLabel = meta ? meta[langKey] : step.category;
+    const actName = step.activity?.name || (langKey === 'ar' ? 'قيد الاختيار' : langKey === 'en' ? 'TBD' : 'À déterminer');
+    const city = step.activity?.city ? ` (${step.activity.city})` : '';
+    const raw = step.activity?.priceLevel;
+    const num = typeof raw === 'number' ? raw : parseFloat(String(raw || '').replace(/[^0-9.]/g, ''));
+    if (Number.isFinite(num)) totalPrice += num;
+    return `${idx + 1}. ${catLabel} — ${actName}${city}`;
+  });
+
+  if (totalPrice > 0) {
+    const budgetLine =
+      langKey === 'ar'
+        ? `الميزانية التقديرية : ~${totalPrice} دينار`
+        : langKey === 'en'
+        ? `Estimated budget: ~${totalPrice} DT`
+        : `Budget estimé : ~${totalPrice} DT`;
+    lines.push('', budgetLine);
+  }
+
+  return [header, ...lines].join('\n');
+}
 
 export const ChatbotOutingPlanCard: React.FC<ChatbotOutingPlanCardProps> = ({
   steps,
@@ -62,11 +96,34 @@ export const ChatbotOutingPlanCard: React.FC<ChatbotOutingPlanCardProps> = ({
             {language === 'ar' ? 'برنامج الخرجة المقترح' : language === 'en' ? 'Suggested Outing Plan' : 'Plan de sortie suggéré'}
           </Text>
         </View>
-        {totalPrice > 0 && (
-          <Text style={{ fontSize: 12, color: theme.primary, fontFamily: getAppFont('semibold', false, isRTL) }}>
-            ~{totalPrice} DT
-          </Text>
-        )}
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+          {totalPrice > 0 && (
+            <Text style={{ fontSize: 12, color: theme.primary, fontFamily: getAppFont('semibold', false, isRTL) }}>
+              ~{totalPrice} DT
+            </Text>
+          )}
+          <TouchableOpacity
+            onPress={() => {
+              const message = formatOutingPlanShareText(steps, language);
+              void Share.share({ message }).catch(() => {});
+            }}
+            accessibilityLabel={language === 'ar' ? 'مشاركة البرنامج' : language === 'en' ? 'Share plan' : 'Partager le programme'}
+            style={{
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 8,
+              backgroundColor: `${theme.primary}15`,
+            }}
+          >
+            <Ionicons name="share-social-outline" size={14} color={theme.primary} />
+            <Text style={{ fontSize: 11, color: theme.primary, fontFamily: getAppFont('semibold', false, isRTL) }}>
+              {language === 'ar' ? 'مشاركة' : language === 'en' ? 'Share' : 'Partager'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.stepsContainer}>

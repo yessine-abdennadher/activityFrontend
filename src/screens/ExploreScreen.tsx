@@ -24,6 +24,7 @@ interface ExploreScreenProps {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   isLoading?: boolean;
+  initialFilters?: Partial<ExploreFilterState> | null;
 }
 
 export const ExploreScreen: React.FC<ExploreScreenProps> = ({
@@ -35,13 +36,23 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({
   hasMore,
   isLoadingMore,
   isLoading = false,
+  initialFilters = null,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
   const isRTL = language === 'ar';
 
-  const [filters, setFilters] = useState<ExploreFilterState>(INITIAL_EXPLORE_FILTERS);
+  const [filters, setFilters] = useState<ExploreFilterState>({
+    ...INITIAL_EXPLORE_FILTERS,
+    ...(initialFilters || {}),
+  });
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+
+  React.useEffect(() => {
+    if (initialFilters) {
+      setFilters((prev) => ({ ...prev, ...initialFilters }));
+    }
+  }, [initialFilters]);
 
   const categories = useMemo(() => getLocalizedCategories(language), [language]);
 

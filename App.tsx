@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import {
   Alert,
   BackHandler,
+  Linking,
   Modal,
   StyleSheet,
   Text,
@@ -70,6 +71,8 @@ import { useActivities, useInfiniteActivities } from './src/hooks/useActivities'
 import type { Activity, AuthUser } from './src/types';
 import { logout as authLogout, restoreSession, fetchCurrentUserProfile, onSessionExpired } from './src/services/authService';
 import { getUserFavorites, toggleActivityFavorite, localizeActivity, getActivityById } from './src/services/activityService';
+import { activityActionService } from './src/services/activityActionService';
+import type { ExploreFilterState } from './src/components/explore/exploreFilters';
 import { trackSessionStart, trackScreenView } from './src/services/telemetryService';
 import * as Notifications from 'expo-notifications';
 import {
@@ -82,10 +85,12 @@ function MainContent({
   currentUser,
   onLogout,
   onUpdateUser,
+  onOpenAuth,
 }: {
   currentUser: AuthUser | null;
   onLogout: () => void;
   onUpdateUser: (user: AuthUser) => void;
+  onOpenAuth?: () => void;
 }) {
   const { isDark, theme, toggleDarkMode, language, setLanguage } = usePreferences();
   const { t } = useTranslation();
@@ -112,6 +117,8 @@ function MainContent({
   const [activeTab, setActiveTab] = useState<'home' | 'explore' | 'chat' | 'favorites' | 'profile' | 'notifications'>('home');
   const [selectedCat, setSelectedCat] = useState('fun');
   const [mapVisible, setMapVisible] = useState(false);
+  const [mapInitialFilters, setMapInitialFilters] = useState<{ city?: string; category?: string } | null>(null);
+  const [exploreInitialFilters, setExploreInitialFilters] = useState<Partial<ExploreFilterState> | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
   const [recommendationScreen, setRecommendationScreen] = useState<'idle' | 'flow' | 'results'>('idle');
@@ -291,7 +298,22 @@ function MainContent({
   }
 
   if (mapVisible) {
-    return <MapScreen activities={localizedActivities as any} onNavigate={() => setMapVisible(false)} onSelectActivity={(activity) => { setSelectedActivity(activity as any); setMapVisible(false); }} />;
+    return (
+      <MapScreen
+        activities={localizedActivities as any}
+        initialCategory={mapInitialFilters?.category}
+        initialCity={mapInitialFilters?.city}
+        onNavigate={() => {
+          setMapVisible(false);
+          setMapInitialFilters(null);
+        }}
+        onSelectActivity={(activity) => {
+          setSelectedActivity(activity as any);
+          setMapVisible(false);
+          setMapInitialFilters(null);
+        }}
+      />
+    );
   }
 
   if (adminDashboardVisible) {
@@ -363,6 +385,7 @@ function MainContent({
             onToggleFavorite={toggleFav}
             onSelectActivity={(act) => setSelectedActivity(act)}
             onOpenMap={() => setMapVisible(true)}
+            initialFilters={exploreInitialFilters}
             onLoadMore={() => fetchNextPage()}
             hasMore={Boolean(hasNextPage)}
             isLoadingMore={isFetchingNextPage}
@@ -413,58 +436,125 @@ function MainContent({
         )}
 
         {/* Screen 3: KharjaBot IA Chat Tab */}
-        {activeTab === 'chat' && (
-          <ChatbotScreenTab
-            onNavigateToHome={() => setActiveTab('home')}
-            onSelectActivityId={(activityId) => {
-              const found = activities.find((a) => a.id === activityId);
-              if (found) {
-                setSelectedActivity(found);
+        {activeTab === 'chat' && (() => {
+          const openActivityById = async (activityId: string) => {
+            if (!activityId) return;
+            const local = activities.find((a) => a.id === activityId);
+            if (local) {
+              setSelectedActivity(localizeActivity(local, language));
+              return;
+            }
+            try {
+              const fetched = await getActivityById(activityId);
+              if (fetched) {
+                setSelectedActivity(localizeActivity(fetched, language));
               }
-            }}
-            favoriteIds={favorites}
-            onToggleFavorite={toggleFav}
-            onExecuteAction={(action) => {
-              const params = action.params || {};
-              switch (action.actionType) {
-                case 'OPEN_INTERACTIVE_MAP':
-                  setMapVisible(true);
-                  break;
-                case 'OPEN_ACTIVITY_DETAIL': {
-                  const target = activities.find((a) => a.id === String(params.activityId || ''));
-                  if (target) setSelectedActivity(target);
-                  break;
-                }
-                case 'OPEN_PARTNER_DASHBOARD':
-                  if (currentUser?.role === 'partner') {
-                    setPartnerDashboardVisible(true);
-                  } else {
-                    setActiveTab('profile');
-                  }
-                  break;
-                case 'OPEN_FILTERS_MODAL':
-                  setActiveTab('explore');
-                  break;
-                case 'OPEN_TAB': {
-                  const tab = String(params.tab || 'explore');
-                  if (tab === 'map') {
+            } catch (err) {
+              console.warn('[App] Impossible de charger activité depuis le chatbot:', err);
+            }
+          };
+
+          return (
+            <ChatbotScreenTab
+              onNavigateToHome={() => setActiveTab('home')}
+              onSelectActivityId={(activityId) => {
+                void openActivityById(activityId);
+              }}
+              favoriteIds={favorites}
+              onToggleFavorite={toggleFav}
+              onExecuteAction={(action) => {
+                const params = (action.params || {}) as Record<string, any>;
+                switch (action.actionType) {
+                  case 'OPEN_INTERACTIVE_MAP':
+                    setMapInitialFilters({
+                      city: typeof params.city === 'string' ? params.city : undefined,
+                      category: typeof params.category === 'string' ? params.category : undefined,
+                    });
                     setMapVisible(true);
-                  } else if (tab === 'partner') {
-                    if (currentUser?.role === 'partner') setPartnerDashboardVisible(true);
-                    else setActiveTab('profile');
-                  } else if (tab === 'favorites' || tab === 'profile' || tab === 'explore' || tab === 'home') {
-                    setActiveTab(tab);
-                  } else {
+                    break;
+                  case 'OPEN_ACTIVITY_DETAIL':
+                    void openActivityById(String(params.activityId || ''));
+                    break;
+                  case 'OPEN_PARTNER_DASHBOARD':
+                    if (currentUser?.role === 'partner') {
+                      setPartnerDashboardVisible(true);
+                    } else {
+                      setActiveTab('profile');
+                    }
+                    break;
+                  case 'OPEN_FILTERS_MODAL':
+                    setExploreInitialFilters({
+                      query: typeof params.city === 'string' ? params.city : '',
+                      category: typeof params.category === 'string' ? params.category : '',
+                      budget: typeof params.budgetLevel === 'string' ? params.budgetLevel : '',
+                    });
                     setActiveTab('explore');
+                    break;
+                  case 'OPEN_RECOMMENDATION_FLOW':
+                    setRecommendationScreen('flow');
+                    break;
+                  case 'OPEN_AUTH':
+                    if (onOpenAuth) onOpenAuth();
+                    else onLogout();
+                    break;
+                  case 'CALL_PHONE':
+                    if (params.phone) {
+                      void activityActionService.callVenue(String(params.phone), String(params.name || 'Téléphone'));
+                    }
+                    break;
+                  case 'OPEN_WHATSAPP':
+                    if (params.whatsapp || params.phone) {
+                      void activityActionService.openWhatsAppBooking({
+                        whatsapp: params.whatsapp ? String(params.whatsapp) : undefined,
+                        phone: params.phone ? String(params.phone) : undefined,
+                        activityName: params.name ? String(params.name) : undefined,
+                        customMessage: params.message ? String(params.message) : undefined,
+                      });
+                    }
+                    break;
+                  case 'OPEN_MAPS':
+                    if (params.latitude && params.longitude) {
+                      void activityActionService.openMapNavigation({
+                        latitude: Number(params.latitude),
+                        longitude: Number(params.longitude),
+                        label: params.name ? String(params.name) : undefined,
+                      });
+                    } else if (params.url) {
+                      void Linking.openURL(String(params.url));
+                    }
+                    break;
+                  case 'OPEN_URL':
+                    if (params.url) {
+                      void Linking.openURL(String(params.url));
+                    }
+                    break;
+                  case 'OPEN_TAB': {
+                    const tab = String(params.tab || 'explore');
+                    if (tab === 'map') {
+                      setMapVisible(true);
+                    } else if (tab === 'partner') {
+                      if (currentUser?.role === 'partner') setPartnerDashboardVisible(true);
+                      else setActiveTab('profile');
+                    } else if (
+                      tab === 'favorites' ||
+                      tab === 'profile' ||
+                      tab === 'explore' ||
+                      tab === 'home' ||
+                      tab === 'notifications'
+                    ) {
+                      setActiveTab(tab);
+                    } else {
+                      setActiveTab('explore');
+                    }
+                    break;
                   }
-                  break;
+                  default:
+                    setActiveTab('home');
                 }
-                default:
-                  setActiveTab('home');
-              }
-            }}
-          />
-        )}
+              }}
+            />
+          );
+        })()}
 
         {/* Screen 4: Notifications Screen */}
         {activeTab === 'notifications' && (
@@ -607,6 +697,7 @@ function IntroGate({
       <MainContent
         currentUser={currentUser}
         onUpdateUser={onAuthSuccess}
+        onOpenAuth={() => setScreen('auth')}
         onLogout={() => {
           onLogout();
           setScreen('auth');
