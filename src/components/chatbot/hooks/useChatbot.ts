@@ -200,6 +200,7 @@ export function useChatbot(): UseChatbotReturn {
           id: `bot-${Date.now()}`,
           sender: 'bot',
           text: reply.text,
+          introText: reply.metadata?.introText,
           time: replyTimeStr,
           suggestions: reply.suggestions,
           cards: reply.metadata?.cards,

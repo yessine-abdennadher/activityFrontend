@@ -68,6 +68,7 @@ export interface ChatbotMessage {
   id: string;
   sender: 'bot' | 'user';
   text: string;
+  introText?: string;
   time: string;
   suggestions?: string[];
   cards?: ChatCardItem[];

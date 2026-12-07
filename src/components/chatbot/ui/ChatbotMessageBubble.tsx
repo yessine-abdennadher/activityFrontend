@@ -68,6 +68,7 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
   const hasPlan = Boolean(message.planSteps && message.planSteps.length > 0);
 
   const displayText = React.useMemo(() => {
+    if ((hasCards || hasPlan) && message.introText) return message.introText;
     if ((!hasCards && !hasPlan) || !message.text) return message.text;
     const cleanLines = message.text
       .split('\n')
@@ -75,7 +76,9 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
       .filter((l) => !/^(\d+|[\u0660-\u0669]+)[\.\-]\s+/.test(l));
     const result = cleanLines.join('\n').trim();
     return result || message.text;
-  }, [message.text, hasCards, hasPlan]);
+  }, [message.text, message.introText, hasCards, hasPlan]);
+
+  const isMessageRTL = isRTL || /[\u0600-\u06FF]/.test(displayText || '');
 
   const handleFeedback = (rating: 'up' | 'down') => {
     setFeedback(rating);
@@ -157,8 +160,9 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
                     : message.isError
                     ? isDark ? '#FCA5A5' : '#DC2626'
                     : theme.textMain,
-                  textAlign: isRTL ? 'right' : 'left',
-                  fontFamily: getAppFont('regular', false, isRTL),
+                  textAlign: isMessageRTL ? 'right' : 'left',
+                  writingDirection: isMessageRTL ? 'rtl' : 'ltr',
+                  fontFamily: getAppFont('regular', false, isMessageRTL),
                 },
               ]}
             >
