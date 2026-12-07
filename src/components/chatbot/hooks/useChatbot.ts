@@ -401,6 +401,10 @@ export function useChatbot(): UseChatbotReturn {
     await resetChat();
   }, [resetChat]);
 
+  const submitFeedback = useCallback((messageId: string, rating: 'up' | 'down') => {
+    void chatbotService.submitFeedback(messageId, rating);
+  }, []);
+
   return {
     messages,
     isTyping,
@@ -418,5 +422,6 @@ export function useChatbot(): UseChatbotReturn {
     resumeDiscussion,
     deleteDiscussion,
     clearHistory,
+    submitFeedback,
   };
 }

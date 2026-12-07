@@ -9,10 +9,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../../context/AppPreferencesContext';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { getAppFont } from '../../../theme/typography';
-import { chatbotService } from '../../../services/chatbotService';
 import { ChatbotCardsCarousel } from '../cards/ChatbotCardsCarousel';
 import { ChatbotOutingPlanCard } from '../cards/ChatbotOutingPlanCard';
-import type { ChatbotMessage, ChatActionButton } from '../types/chatbot.types';
+import type { ChatbotMessage, ChatActionButton, ChatCardItem } from '../types/chatbot.types';
 
 const ACTION_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   OPEN_INTERACTIVE_MAP: 'map-outline',
@@ -31,6 +30,9 @@ interface ChatbotMessageBubbleProps {
   favoriteIds?: string[];
   onToggleFavorite?: (id: string) => void;
   onExecuteAction?: (action: ChatActionButton) => void;
+  onFeedback?: (messageId: string, rating: 'up' | 'down') => void;
+  onOpenWhatsApp?: (card: ChatCardItem) => void;
+  onOpenDirections?: (card: ChatCardItem) => void;
 }
 
 export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
@@ -42,6 +44,9 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
   favoriteIds = [],
   onToggleFavorite,
   onExecuteAction,
+  onFeedback,
+  onOpenWhatsApp,
+  onOpenDirections,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
@@ -74,7 +79,7 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
 
   const handleFeedback = (rating: 'up' | 'down') => {
     setFeedback(rating);
-    void chatbotService.submitFeedback(message.id, rating);
+    onFeedback?.(message.id, rating);
   };
 
   const handleShareCopy = () => {
@@ -255,6 +260,8 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
             onSelectActivityId={onSelectActivityId}
             favoriteIds={favoriteIds}
             onToggleFavorite={onToggleFavorite}
+            onOpenWhatsApp={onOpenWhatsApp}
+            onOpenDirections={onOpenDirections}
           />
         </View>
       )}

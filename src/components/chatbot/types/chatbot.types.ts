@@ -103,4 +103,5 @@ export interface UseChatbotReturn {
   resumeDiscussion: (item: ChatHistoryItem) => Promise<void>;
   deleteDiscussion: (id: string) => Promise<void>;
   clearHistory: () => Promise<void>;
+  submitFeedback: (messageId: string, rating: 'up' | 'down') => void;
 }

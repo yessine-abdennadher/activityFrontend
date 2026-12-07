@@ -11,7 +11,7 @@ import { getAppFont } from '../../../theme/typography';
 import { ChatbotMessageBubble } from './ChatbotMessageBubble';
 import { ChatbotTypingIndicator } from './ChatbotTypingIndicator';
 import { KharjaBotOrb } from './KharjaBotOrb';
-import type { ChatbotMessage, ChatActionButton } from '../types/chatbot.types';
+import type { ChatbotMessage, ChatActionButton, ChatCardItem } from '../types/chatbot.types';
 
 interface ChatbotMessageListProps {
   messages: ChatbotMessage[];
@@ -24,6 +24,9 @@ interface ChatbotMessageListProps {
   favoriteIds?: string[];
   onToggleFavorite?: (id: string) => void;
   onExecuteAction?: (action: ChatActionButton) => void;
+  onFeedback?: (messageId: string, rating: 'up' | 'down') => void;
+  onOpenWhatsApp?: (card: ChatCardItem) => void;
+  onOpenDirections?: (card: ChatCardItem) => void;
 }
 
 const STARTER_CARDS = {
@@ -58,6 +61,9 @@ export const ChatbotMessageList: React.FC<ChatbotMessageListProps> = ({
   favoriteIds,
   onToggleFavorite,
   onExecuteAction,
+  onFeedback,
+  onOpenWhatsApp,
+  onOpenDirections,
 }) => {
   const { theme, language } = usePreferences();
   const isRTL = language === 'ar';
@@ -89,6 +95,9 @@ export const ChatbotMessageList: React.FC<ChatbotMessageListProps> = ({
             favoriteIds={favoriteIds}
             onToggleFavorite={onToggleFavorite}
             onExecuteAction={onExecuteAction}
+            onFeedback={onFeedback}
+            onOpenWhatsApp={onOpenWhatsApp}
+            onOpenDirections={onOpenDirections}
           />
         )}
         contentContainerStyle={styles.content}

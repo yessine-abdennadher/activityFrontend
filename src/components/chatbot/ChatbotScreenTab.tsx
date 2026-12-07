@@ -6,6 +6,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { usePreferences } from '../../context/AppPreferencesContext';
+import { activityActionService } from '../../services/activityActionService';
 import { useChatbot } from './hooks/useChatbot';
 import { ChatbotHeader } from './ui/ChatbotHeader';
 import { ChatbotMessageList } from './ui/ChatbotMessageList';
@@ -40,6 +41,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
     resumeDiscussion,
     deleteDiscussion,
     clearHistory,
+    submitFeedback,
   } = useChatbot();
 
   const scrollViewRef = useRef<any>(null);
@@ -94,6 +96,24 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
         favoriteIds={favoriteIds}
         onToggleFavorite={onToggleFavorite}
         onExecuteAction={onExecuteAction}
+        onFeedback={submitFeedback}
+        onOpenWhatsApp={(card) => {
+          if (card.whatsapp) {
+            void activityActionService.openWhatsAppBooking({
+              whatsapp: card.whatsapp,
+              activityName: card.name,
+            });
+          }
+        }}
+        onOpenDirections={(card) => {
+          if (card.coordinates?.latitude && card.coordinates?.longitude) {
+            void activityActionService.openMapNavigation({
+              latitude: card.coordinates.latitude,
+              longitude: card.coordinates.longitude,
+              label: card.name,
+            });
+          }
+        }}
         onRetry={(txt) => sendMessage(txt)}
         onSendPrompt={(txt) => sendMessage(txt)}
       />

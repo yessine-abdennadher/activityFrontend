@@ -14,6 +14,8 @@ interface ChatbotCardsCarouselProps {
   onSelectActivityId?: (id: string) => void;
   favoriteIds?: string[];
   onToggleFavorite?: (id: string) => void;
+  onOpenWhatsApp?: (card: ChatCardItem) => void;
+  onOpenDirections?: (card: ChatCardItem) => void;
 }
 
 export const ChatbotCardsCarousel: React.FC<ChatbotCardsCarouselProps> = ({
@@ -21,6 +23,8 @@ export const ChatbotCardsCarousel: React.FC<ChatbotCardsCarouselProps> = ({
   onSelectActivityId,
   favoriteIds = [],
   onToggleFavorite,
+  onOpenWhatsApp,
+  onOpenDirections,
 }) => {
   if (!Array.isArray(cards) || cards.length === 0) return null;
 
@@ -43,6 +47,8 @@ export const ChatbotCardsCarousel: React.FC<ChatbotCardsCarouselProps> = ({
             onPress={onSelectActivityId}
             isFavorite={favoriteIds.includes(card.id)}
             onToggleFavorite={onToggleFavorite}
+            onOpenWhatsApp={onOpenWhatsApp}
+            onOpenDirections={onOpenDirections}
           />
         ))}
       </ScrollView>

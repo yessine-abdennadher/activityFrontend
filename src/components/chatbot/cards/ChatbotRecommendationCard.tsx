@@ -8,7 +8,6 @@ import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferences } from '../../../context/AppPreferencesContext';
-import { activityActionService } from '../../../services/activityActionService';
 import type { ChatCardItem } from '../types/chatbot.types';
 
 interface ChatbotRecommendationCardProps {
@@ -16,6 +15,8 @@ interface ChatbotRecommendationCardProps {
   onPress?: (id: string) => void;
   isFavorite?: boolean;
   onToggleFavorite?: (id: string) => void;
+  onOpenWhatsApp?: (card: ChatCardItem) => void;
+  onOpenDirections?: (card: ChatCardItem) => void;
 }
 
 export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps> = ({
@@ -23,6 +24,8 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
   onPress,
   isFavorite = false,
   onToggleFavorite,
+  onOpenWhatsApp,
+  onOpenDirections,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const [imageError, setImageError] = React.useState(false);
@@ -183,22 +186,22 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
         )}
 
         {/* Actions 1-Tap : WhatsApp, Itinéraire GPS, Favori */}
-        {(card.whatsapp || (card.coordinates?.latitude && card.coordinates?.longitude) || onToggleFavorite) && (
+        {((card.whatsapp && onOpenWhatsApp) || (card.coordinates?.latitude && card.coordinates?.longitude && onOpenDirections) || onToggleFavorite) && (
           <View style={[styles.amenitiesRow, { flexDirection: isRTL ? 'row-reverse' : 'row', marginBottom: 8 }]}>
-            {card.whatsapp ? (
+            {card.whatsapp && onOpenWhatsApp ? (
               <TouchableOpacity
                 style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
-                onPress={() => void activityActionService.openWhatsAppBooking({ whatsapp: card.whatsapp || undefined, activityName: card.name })}
+                onPress={() => onOpenWhatsApp(card)}
                 accessibilityLabel={`WhatsApp ${card.name}`}
               >
                 <Ionicons name="logo-whatsapp" size={13} color="#10B981" />
                 <Text style={[styles.amenityText, { color: '#059669' }]}>WhatsApp</Text>
               </TouchableOpacity>
             ) : null}
-            {card.coordinates?.latitude && card.coordinates?.longitude ? (
+            {card.coordinates?.latitude && card.coordinates?.longitude && onOpenDirections ? (
               <TouchableOpacity
                 style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
-                onPress={() => void activityActionService.openMapNavigation({ latitude: card.coordinates!.latitude, longitude: card.coordinates!.longitude, label: card.name })}
+                onPress={() => onOpenDirections(card)}
                 accessibilityLabel={`GPS ${card.name}`}
               >
                 <Ionicons name="navigate-outline" size={13} color="#2563EB" />
