@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatOutingPlanShareText } from '../../components/chatbot/cards/ChatbotOutingPlanCard.tsx';
+import { formatOutingPlanShareText } from '../../components/chatbot/cards/outingPlanShare.ts';
 
 test('G4 - formatOutingPlanShareText formate les etapes et calcule le budget total', () => {
   const steps = [

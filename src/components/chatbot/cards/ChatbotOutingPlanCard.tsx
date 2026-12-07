@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../../context/AppPreferencesContext';
 import { getAppFont } from '../../../theme/typography';
 import type { OutingPlanStep } from '../types/chatbot.types';
+import { formatOutingPlanShareText } from './outingPlanShare';
 
 interface ChatbotOutingPlanCardProps {
   steps: OutingPlanStep[];
@@ -27,40 +28,6 @@ const CATEGORY_LABELS: Record<string, { fr: string; en: string; ar: string; icon
   culture: { fr: 'Culture', en: 'Culture', ar: 'ثقافة', icon: 'film-outline' },
   'bien-etre': { fr: 'Bien-être', en: 'Wellness', ar: 'استجمام', icon: 'water-outline' },
 };
-
-export function formatOutingPlanShareText(steps: OutingPlanStep[], language = 'fr'): string {
-  const langKey = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
-  const header =
-    langKey === 'ar'
-      ? 'برنامج خرجتي على Tfarhida :'
-      : langKey === 'en'
-      ? 'My Tfarhida Outing Plan:'
-      : 'Mon programme de sortie sur Tfarhida :';
-
-  let totalPrice = 0;
-  const lines = steps.map((step, idx) => {
-    const meta = CATEGORY_LABELS[String(step.category || '').toLowerCase()];
-    const catLabel = meta ? meta[langKey] : step.category;
-    const actName = step.activity?.name || (langKey === 'ar' ? 'قيد الاختيار' : langKey === 'en' ? 'TBD' : 'À déterminer');
-    const city = step.activity?.city ? ` (${step.activity.city})` : '';
-    const raw = step.activity?.priceLevel;
-    const num = typeof raw === 'number' ? raw : parseFloat(String(raw || '').replace(/[^0-9.]/g, ''));
-    if (Number.isFinite(num)) totalPrice += num;
-    return `${idx + 1}. ${catLabel} — ${actName}${city}`;
-  });
-
-  if (totalPrice > 0) {
-    const budgetLine =
-      langKey === 'ar'
-        ? `الميزانية التقديرية : ~${totalPrice} دينار`
-        : langKey === 'en'
-        ? `Estimated budget: ~${totalPrice} DT`
-        : `Budget estimé : ~${totalPrice} DT`;
-    lines.push('', budgetLine);
-  }
-
-  return [header, ...lines].join('\n');
-}
 
 export const ChatbotOutingPlanCard: React.FC<ChatbotOutingPlanCardProps> = ({
   steps,
