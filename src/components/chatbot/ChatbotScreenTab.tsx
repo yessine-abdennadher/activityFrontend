@@ -60,7 +60,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
   // Défilement automatique vers le bas à chaque nouveau message ou frappe
   useEffect(() => {
     const timer = setTimeout(() => {
-      scrollViewRef.current?.scrollToEnd({ animated: true });
+      scrollViewRef.current?.scrollToEnd?.({ animated: true });
     }, 120);
     return () => clearTimeout(timer);
   }, [messages.length, isTyping]);
@@ -68,7 +68,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.bg }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       {/* ── En-tête épuré avec orbe réactif (thinking / idle) ── */}
@@ -88,12 +88,15 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
         scrollViewRef={scrollViewRef}
         onSelectActivityId={onSelectActivityId}
         onNavigateToHome={onNavigateToHome}
+        onRetry={(txt) => sendMessage(txt)}
+        onSendPrompt={(txt) => sendMessage(txt)}
       />
 
       {/* ── Suggestions Rapides (Chips Cliquables) ── */}
       <ChatbotSuggestionChips
         suggestions={activeSuggestions}
         onSelectSuggestion={(sug) => sendMessage(sug)}
+        disabled={isTyping}
       />
 
       {/* ── Barre de Saisie Inférieure ── */}

@@ -3,14 +3,15 @@
  * Composant de bulle de message adaptatif pour l'utilisateur et l'assistant.
  */
 
-import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Share, StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../../context/AppPreferencesContext';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { getAppFont } from '../../../theme/typography';
+import { chatbotService } from '../../../services/chatbotService';
 import { ChatbotCardsCarousel } from '../cards/ChatbotCardsCarousel';
 import { ChatbotOutingPlanCard } from '../cards/ChatbotOutingPlanCard';
-import { KharjaBotOrb } from './KharjaBotOrb';
 import type { ChatbotMessage } from '../types/chatbot.types';
 
 interface ChatbotMessageBubbleProps {
@@ -18,6 +19,7 @@ interface ChatbotMessageBubbleProps {
   onSelectActivityId?: (id: string) => void;
   onNavigateToHome?: () => void;
   onRetry?: (text: string) => void;
+  onSendPrompt?: (text: string) => void;
 }
 
 export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
@@ -25,17 +27,27 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
   onSelectActivityId,
   onNavigateToHome,
   onRetry,
+  onSendPrompt,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
   const isRTL = language === 'ar';
   const isUser = message.sender === 'user';
 
+  const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(6)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 180, useNativeDriver: true }),
+      Animated.timing(slideAnim, { toValue: 0, duration: 180, useNativeDriver: true }),
+    ]).start();
+  }, [fadeAnim, slideAnim]);
+
   const hasCards = Boolean(message.cards && message.cards.length > 0);
   const hasPlan = Boolean(message.planSteps && message.planSteps.length > 0);
 
-  // Si des cartes interactives ou un plan sont affichés, on retire la liste brute textuelle
-  // ("1. Nom ... (4/5)") pour ne conserver que la phrase d'intro ou le message explicatif.
   const displayText = React.useMemo(() => {
     if ((!hasCards && !hasPlan) || !message.text) return message.text;
     const cleanLines = message.text
@@ -46,9 +58,24 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
     return result || message.text;
   }, [message.text, hasCards, hasPlan]);
 
+  const handleFeedback = (rating: 'up' | 'down') => {
+    setFeedback(rating);
+    void chatbotService.submitFeedback(message.id, rating);
+  };
+
+  const handleShareCopy = () => {
+    if (message.text) {
+      void Share.share({ message: message.text });
+    }
+  };
+
   return (
-    <View style={styles.outerContainer}>
-      {/* ── Ligne de la bulle de message (Avatar + Bulle texte) ── */}
+    <Animated.View
+      style={[
+        styles.outerContainer,
+        { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+      ]}
+    >
       <View
         style={[
           styles.row,
@@ -59,20 +86,35 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
           },
         ]}
       >
-        {/* Avatar IA : Orbe 3D holographique Tfarhida */}
+        {/* Avatar léger 2 couches (évite 200+ LinearGradient sur Android) */}
         {!isUser && (
-          <View style={{ marginRight: isRTL ? 0 : 8, marginLeft: isRTL ? 8 : 0, alignSelf: 'flex-start', marginTop: 2 }}>
-            <KharjaBotOrb size={26} animated={false} />
+          <View
+            style={[
+              styles.avatar,
+              {
+                backgroundColor: `${theme.primary}20`,
+                marginRight: isRTL ? 0 : 8,
+                marginLeft: isRTL ? 8 : 0,
+              },
+            ]}
+          >
+            <Ionicons name="sparkles" size={13} color={theme.primary} />
           </View>
         )}
 
-        {/* Bulle de texte contrainte */}
         <View style={styles.bubbleWrapper}>
-          <View
+          <TouchableOpacity
+            activeOpacity={0.92}
+            onLongPress={handleShareCopy}
+            delayLongPress={400}
             style={[
               styles.bubble,
               isUser
-                ? [styles.userBubble, { backgroundColor: theme.primary }]
+                ? [
+                    styles.userBubble,
+                    isRTL ? { borderBottomRightRadius: 20, borderBottomLeftRadius: 4 } : null,
+                    { backgroundColor: theme.primary },
+                  ]
                 : [
                     styles.botBubble,
                     isRTL ? { borderTopLeftRadius: 20, borderTopRightRadius: 4 } : null,
@@ -97,6 +139,7 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
                     ? isDark ? '#FCA5A5' : '#DC2626'
                     : theme.textMain,
                   textAlign: isRTL ? 'right' : 'left',
+                  fontFamily: getAppFont('regular', false, isRTL),
                 },
               ]}
             >
@@ -104,13 +147,19 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
             </Text>
 
             {/* Boutons d'action backend (HELP_GENERAL / navigation) */}
-            {Array.isArray(message.actionButtons) && message.actionButtons.length > 0 && onNavigateToHome && (
+            {Array.isArray(message.actionButtons) && message.actionButtons.length > 0 && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                 {message.actionButtons.slice(0, 3).map((btn, i) => (
                   <TouchableOpacity
                     key={`act-btn-${i}`}
                     style={[styles.actionCta, { backgroundColor: theme.primary }]}
-                    onPress={onNavigateToHome}
+                    onPress={() => {
+                      if (btn.actionType === 'NAVIGATE_HOME' || !onSendPrompt) {
+                        onNavigateToHome?.();
+                      } else {
+                        onSendPrompt(btn.label);
+                      }
+                    }}
                     activeOpacity={0.85}
                   >
                     <Ionicons name="compass-outline" size={14} color="#FFFFFF" />
@@ -120,7 +169,6 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
               </View>
             )}
 
-            {/* Action optionnelle explorer */}
             {message.showExploreAction && onNavigateToHome && (
               <TouchableOpacity
                 style={[styles.actionCta, { backgroundColor: theme.primary }]}
@@ -132,7 +180,6 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
               </TouchableOpacity>
             )}
 
-            {/* Bouton Réessayer sur erreur */}
             {message.isError && message.retryText && onRetry && (
               <TouchableOpacity
                 style={[styles.actionCta, { backgroundColor: '#EF4444', marginTop: 8 }]}
@@ -146,22 +193,42 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
               </TouchableOpacity>
             )}
 
-            <Text
-              style={[
-                styles.time,
-                {
-                  color: isUser ? 'rgba(255,255,255,0.7)' : theme.textMuted,
-                  textAlign: isRTL ? 'left' : 'right',
-                },
-              ]}
-            >
-              {message.time}
-            </Text>
-          </View>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 12 }}>
+              <Text
+                style={[
+                  styles.time,
+                  {
+                    color: isUser ? 'rgba(255,255,255,0.7)' : theme.textMuted,
+                    fontFamily: getAppFont('regular', false, isRTL),
+                  },
+                ]}
+              >
+                {message.time}
+              </Text>
+
+              {!isUser && !message.isError && message.id !== 'welcome-init' && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <TouchableOpacity onPress={() => handleFeedback('up')} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                    <Ionicons
+                      name={feedback === 'up' ? 'thumbs-up' : 'thumbs-up-outline'}
+                      size={13}
+                      color={feedback === 'up' ? theme.primary : theme.textMuted}
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => handleFeedback('down')} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                    <Ionicons
+                      name={feedback === 'down' ? 'thumbs-down' : 'thumbs-down-outline'}
+                      size={13}
+                      color={feedback === 'down' ? '#EF4444' : theme.textMuted}
+                    />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
         </View>
       </View>
 
-      {/* ── Carrousel de cartes de recommandations — Pleine largeur pour défilement fluide ── */}
       {hasCards && (
         <View style={styles.carouselWrapper}>
           <ChatbotCardsCarousel
@@ -171,16 +238,16 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
         </View>
       )}
 
-      {/* ── Plan de sortie chronologique multi-étapes ── */}
       {hasPlan && (
         <View style={styles.planWrapper}>
           <ChatbotOutingPlanCard
             steps={message.planSteps!}
             onSelectActivityId={onSelectActivityId}
+            onReplaceStep={onSendPrompt}
           />
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 };
 
@@ -193,10 +260,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   avatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
@@ -227,27 +293,23 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 14,
     lineHeight: 21,
-    fontWeight: '500',
-  },
-  time: {
-    fontSize: 10,
-    marginTop: 5,
   },
   actionCta: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    alignSelf: 'flex-start',
     gap: 6,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 12,
     marginTop: 10,
-    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
   },
   actionCtaText: {
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
+  time: {
+    fontSize: 10,
+  },
 });
-

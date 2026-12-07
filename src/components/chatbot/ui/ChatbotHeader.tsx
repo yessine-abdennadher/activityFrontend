@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferences } from '../../../context/AppPreferencesContext';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { getAppFont } from '../../../theme/typography';
 import { KharjaBotOrb, type KharjaBotOrbState } from './KharjaBotOrb';
 
 interface ChatbotHeaderProps {
@@ -99,32 +100,14 @@ export const ChatbotHeader: React.FC<ChatbotHeaderProps> = ({
         </View>
 
         <View style={[styles.textCol, { alignItems: isRTL ? 'flex-end' : 'flex-start' }]}>
-          <View
-            style={{
-              flexDirection: isRTL ? 'row-reverse' : 'row',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Text style={[styles.title, { color: theme.textMain }]} numberOfLines={1}>
-              {t('chatbotTitle')}
-            </Text>
-            <View
-              style={[
-                styles.statusPill,
-                {
-                  backgroundColor: isDark
-                    ? 'rgba(16,185,129,0.2)'
-                    : '#ECFDF5',
-                },
-              ]}
-            >
-              <Ionicons name="ellipse" size={6} color="#10B981" />
-              <Text style={styles.statusPillText}>{t('chatbotOnlineStatus')}</Text>
-            </View>
-          </View>
           <Text
-            style={[styles.subtitle, { color: theme.textMuted }]}
+            style={[styles.title, { color: theme.textMain, fontFamily: getAppFont('semibold', true, isRTL) }]}
+            numberOfLines={1}
+          >
+            {t('chatbotTitle')}
+          </Text>
+          <Text
+            style={[styles.subtitle, { color: theme.textMuted, fontFamily: getAppFont('regular', false, isRTL) }]}
             numberOfLines={1}
           >
             {t('chatbotSubtitle')}
@@ -159,13 +142,13 @@ export const ChatbotHeader: React.FC<ChatbotHeaderProps> = ({
             onPress={handleNewChat}
             style={[
               styles.actionButton,
-              { backgroundColor: isDark ? 'rgba(99,102,241,0.15)' : 'rgba(99,102,241,0.1)' },
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9' },
             ]}
             accessibilityRole="button"
             accessibilityLabel={t('chatbotNewChat')}
             activeOpacity={0.7}
           >
-            <Ionicons name="create-outline" size={19} color="#6366F1" />
+            <Ionicons name="create-outline" size={19} color={theme.primary} />
           </TouchableOpacity>
         ) : (
           !onBack && <View style={styles.actionButtonPlaceholder} />

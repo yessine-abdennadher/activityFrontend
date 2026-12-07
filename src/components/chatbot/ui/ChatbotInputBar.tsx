@@ -6,8 +6,10 @@
 import React from 'react';
 import { StyleSheet, View, TextInput, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePreferences } from '../../../context/AppPreferencesContext';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { getAppFont } from '../../../theme/typography';
 
 interface ChatbotInputBarProps {
   value: string;
@@ -24,6 +26,7 @@ export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const isRTL = language === 'ar';
 
   const canSend = Boolean(value.trim()) && !disabled;
@@ -36,6 +39,7 @@ export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
           backgroundColor: theme.cardBg,
           borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
           flexDirection: isRTL ? 'row-reverse' : 'row',
+          paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 10),
         },
       ]}
     >
@@ -55,6 +59,7 @@ export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
             {
               color: theme.textMain,
               textAlign: isRTL ? 'right' : 'left',
+              fontFamily: getAppFont('regular', false, isRTL),
             },
           ]}
           placeholder={t('chatbotInputPlaceholder')}
@@ -84,7 +89,7 @@ export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
         activeOpacity={0.8}
       >
         <Ionicons
-          name={isRTL ? 'arrow-back' : 'arrow-up'}
+          name="arrow-up"
           size={20}
           color="#FFFFFF"
         />
@@ -98,22 +103,22 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingHorizontal: 14,
     paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 12 : 10,
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 10,
   },
   inputWrapper: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
+    maxHeight: 110,
     borderRadius: 22,
     borderWidth: 1,
     paddingHorizontal: 14,
-    alignItems: 'center',
+    paddingVertical: 6,
     justifyContent: 'center',
   },
   input: {
-    flex: 1,
-    height: 40,
+    minHeight: 30,
+    maxHeight: 96,
     fontSize: 14,
     paddingHorizontal: 4,
     paddingVertical: 0,

@@ -99,8 +99,13 @@ export const KharjaBotOrb: React.FC<KharjaBotOrbProps> = ({
       currentAnim.current = thinkingAnimation;
       thinkingAnimation.start();
     } else if (state === 'idle') {
-      // ── ÉTAT IDLE : Flottement vertical doux + respiration vivante ──
-      rotateAnim.setValue(0);
+      // ── ÉTAT IDLE : Retour doux de rotation + flottement vertical ──
+      Animated.timing(rotateAnim, {
+        toValue: 0,
+        duration: 350,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }).start();
       const idleAnimation = Animated.parallel([
         Animated.loop(
           Animated.sequence([

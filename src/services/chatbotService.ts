@@ -86,11 +86,15 @@ async function apiChatFetch(
 
   const activeBaseUrl = getApiBaseUrl();
 
+  const timeoutMs = path === '/chat/send' ? 18000 : 8000;
   try {
     const url = `${activeBaseUrl}${path}`;
-    const response = await fetchWithTimeout(url, { ...options, headers }, 8000);
+    const response = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
     return response;
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
     const fallbacks = getFallbackApiUrls();
     for (const candidate of fallbacks) {
       if (candidate === activeBaseUrl) continue;
@@ -144,7 +148,7 @@ export const chatbotService = {
               sessionId: storedId,
               language,
               hasGps: Boolean(options?.hasGps),
-              userCity: options?.userCity || 'Sfax',
+              userCity: options?.userCity || undefined,
             }),
           });
 
@@ -177,10 +181,9 @@ export const chatbotService = {
     const createRes = await apiChatFetch('/chat/session', {
       method: 'POST',
       body: JSON.stringify({
-        roleContext: 'anonyme',
         language,
         hasGps: Boolean(options?.hasGps),
-        userCity: options?.userCity || 'Sfax',
+        userCity: options?.userCity || undefined,
       }),
     });
 
@@ -266,6 +269,21 @@ export const chatbotService = {
     }
 
     return data.reply as ChatbotReply;
+  },
+
+  async submitFeedback(messageId: string, rating: 'up' | 'down', reason?: string): Promise<void> {
+    const stored = await this.getStoredSession();
+    if (!stored) return;
+    await apiChatFetch('/chat/feedback', {
+      method: 'POST',
+      headers: { 'x-chat-session-token': stored.sessionToken },
+      body: JSON.stringify({
+        sessionId: stored.sessionId,
+        messageId,
+        rating,
+        reason,
+      }),
+    }).catch(() => {});
   },
 
   /**

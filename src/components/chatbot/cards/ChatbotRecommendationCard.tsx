@@ -69,20 +69,22 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
         {/* Badge Catégorie */}
         {card.category ? (
           <View style={[styles.categoryBadge, isRTL ? { right: 8 } : { left: 8 }]}>
-            <Text style={styles.categoryBadgeText}>{card.category}</Text>
+            <Text style={styles.categoryBadgeText} numberOfLines={1}>{card.category}</Text>
           </View>
         ) : null}
 
-        {/* Badge Promo / Événement */}
+        {/* Badge Promo / Événement (borné en largeur pour ne jamais écraser la catégorie) */}
         {card.promotion?.isPromo ? (
-          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: '#10B981' }]}>
-            <Text style={styles.priceBadgeText}>
+          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: '#10B981', maxWidth: 116 }]}>
+            <Text style={styles.priceBadgeText} numberOfLines={1} ellipsizeMode="tail">
               {card.promotion.promoLabel || (card.promotion.discountPercent ? `-${card.promotion.discountPercent}%` : 'Promo')}
             </Text>
           </View>
         ) : card.events && card.events.length > 0 ? (
-          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: '#8B5CF6' }]}>
-            <Text style={styles.priceBadgeText}>{card.events[0].title || 'Event'}</Text>
+          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: theme.primary, maxWidth: 116 }]}>
+            <Text style={styles.priceBadgeText} numberOfLines={1} ellipsizeMode="tail">
+              {card.events[0].title || 'Event'}
+            </Text>
           </View>
         ) : null}
 
@@ -120,7 +122,7 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
               numberOfLines={1}
               ellipsizeMode="tail"
             >
-              {card.address || card.city || 'Sfax'}
+              {card.address || card.city || ''}
             </Text>
           </View>
 
@@ -159,8 +161,8 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
             styles.ctaButton,
             {
               flexDirection: isRTL ? 'row-reverse' : 'row',
-              backgroundColor: isDark ? 'rgba(14, 165, 233, 0.15)' : 'rgba(14, 165, 233, 0.08)',
-              borderColor: isDark ? 'rgba(14, 165, 233, 0.3)' : 'rgba(14, 165, 233, 0.2)',
+              backgroundColor: `${theme.primary}16`,
+              borderColor: `${theme.primary}38`,
             },
           ]}
         >

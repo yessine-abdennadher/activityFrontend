@@ -54,11 +54,12 @@ export const ChatHistoryModal: React.FC<ChatHistoryModalProps> = ({
     const hours = Math.floor(diff / 3600000);
     const days = Math.floor(diff / 86400000);
 
-    if (minutes < 1) return language === 'ar' ? 'الآن' : 'À l’instant';
-    if (minutes < 60) return language === 'ar' ? `منذ ${minutes} د` : `${minutes} min`;
-    if (hours < 24) return language === 'ar' ? `منذ ${hours} س` : `${hours} h`;
-    if (days === 1) return language === 'ar' ? 'أمس' : 'Hier';
-    return new Date(timestamp).toLocaleDateString(language === 'ar' ? 'ar-TN' : 'fr-FR', {
+    if (minutes < 1) return language === 'ar' ? 'الآن' : language === 'en' ? 'Just now' : 'À l’instant';
+    if (minutes < 60) return language === 'ar' ? `منذ ${minutes} د` : language === 'en' ? `${minutes}m ago` : `${minutes} min`;
+    if (hours < 24) return language === 'ar' ? `منذ ${hours} س` : language === 'en' ? `${hours}h ago` : `${hours} h`;
+    if (days === 1) return language === 'ar' ? 'أمس' : language === 'en' ? 'Yesterday' : 'Hier';
+    const locale = language === 'ar' ? 'ar-TN' : language === 'en' ? 'en-US' : 'fr-FR';
+    return new Date(timestamp).toLocaleDateString(locale, {
       day: 'numeric',
       month: 'short',
     });

@@ -62,11 +62,17 @@ export const ChatbotTypingIndicator: React.FC = () => {
         },
       ]}
     >
-      <View style={[styles.avatar, { marginRight: isRTL ? 0 : 8, marginLeft: isRTL ? 8 : 0 }]}>
-        <Ionicons name="sparkles" size={12} color="#818CF8" />
+      <View style={[styles.avatar, { backgroundColor: `${theme.primary}22`, marginRight: isRTL ? 0 : 8, marginLeft: isRTL ? 8 : 0 }]}>
+        <Ionicons name="sparkles" size={12} color={theme.primary} />
       </View>
 
-      <View style={[styles.bubble, { backgroundColor: theme.cardBg, borderColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.bubble,
+          isRTL ? { borderTopLeftRadius: 18, borderTopRightRadius: 4 } : null,
+          { backgroundColor: theme.cardBg, borderColor: theme.cardBorder },
+        ]}
+      >
         <Animated.View style={[styles.dot, { backgroundColor: theme.primary, transform: [{ translateY: dot1 }] }]} />
         <Animated.View style={[styles.dot, { backgroundColor: theme.primary, transform: [{ translateY: dot2 }] }]} />
         <Animated.View style={[styles.dot, { backgroundColor: theme.primary, transform: [{ translateY: dot3 }] }]} />
@@ -85,7 +91,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,

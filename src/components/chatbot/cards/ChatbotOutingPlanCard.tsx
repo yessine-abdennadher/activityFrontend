@@ -7,21 +7,43 @@ import React from 'react';
 import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../../context/AppPreferencesContext';
+import { getAppFont } from '../../../theme/typography';
 import type { OutingPlanStep } from '../types/chatbot.types';
 
 interface ChatbotOutingPlanCardProps {
   steps: OutingPlanStep[];
   onSelectActivityId?: (id: string) => void;
+  onReplaceStep?: (prompt: string) => void;
 }
+
+const CATEGORY_LABELS: Record<string, { fr: string; en: string; ar: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  cafe: { fr: 'Café', en: 'Coffee', ar: 'قهوة', icon: 'cafe-outline' },
+  restaurant: { fr: 'Restaurant', en: 'Restaurant', ar: 'مطعم', icon: 'restaurant-outline' },
+  food: { fr: 'Restauration', en: 'Food & Dining', ar: 'مطاعم', icon: 'restaurant-outline' },
+  fun: { fr: 'Loisirs & Fun', en: 'Fun & Leisure', ar: 'ترفيه', icon: 'game-controller-outline' },
+  gaming: { fr: 'Jeux & Gaming', en: 'Gaming', ar: 'ألعاب', icon: 'game-controller-outline' },
+  outdoor: { fr: 'Plein air', en: 'Outdoors', ar: 'هواء طلق', icon: 'leaf-outline' },
+  sport: { fr: 'Sport', en: 'Sport', ar: 'رياضة', icon: 'fitness-outline' },
+  culture: { fr: 'Culture', en: 'Culture', ar: 'ثقافة', icon: 'film-outline' },
+  'bien-etre': { fr: 'Bien-être', en: 'Wellness', ar: 'استجمام', icon: 'water-outline' },
+};
 
 export const ChatbotOutingPlanCard: React.FC<ChatbotOutingPlanCardProps> = ({
   steps,
   onSelectActivityId,
+  onReplaceStep,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const isRTL = language === 'ar';
 
   if (!Array.isArray(steps) || steps.length === 0) return null;
+
+  const langKey = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
+  const totalPrice = steps.reduce((acc, s) => {
+    const raw = s.activity?.priceLevel;
+    const num = typeof raw === 'number' ? raw : parseFloat(String(raw || '').replace(/[^0-9.]/g, ''));
+    return acc + (Number.isFinite(num) ? num : 0);
+  }, 0);
 
   return (
     <View
@@ -33,21 +55,29 @@ export const ChatbotOutingPlanCard: React.FC<ChatbotOutingPlanCardProps> = ({
         },
       ]}
     >
-      <View style={[styles.headerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-        <Ionicons name="map-outline" size={16} color={theme.primary} />
-        <Text style={[styles.headerTitle, { color: theme.textMain }]}>
-          {language === 'ar' ? 'برنامج الخرجة المقترح' : (language === 'en' ? 'Suggested Outing Plan' : 'Plan de sortie suggéré')}
-        </Text>
+      <View style={[styles.headerRow, { flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between' }]}>
+        <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+          <Ionicons name="map-outline" size={16} color={theme.primary} />
+          <Text style={[styles.headerTitle, { color: theme.textMain, fontFamily: getAppFont('semibold', true, isRTL) }]}>
+            {language === 'ar' ? 'برنامج الخرجة المقترح' : language === 'en' ? 'Suggested Outing Plan' : 'Plan de sortie suggéré'}
+          </Text>
+        </View>
+        {totalPrice > 0 && (
+          <Text style={{ fontSize: 12, color: theme.primary, fontFamily: getAppFont('semibold', false, isRTL) }}>
+            ~{totalPrice} DT
+          </Text>
+        )}
       </View>
 
       <View style={styles.stepsContainer}>
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;
           const activity = step.activity;
+          const meta = CATEGORY_LABELS[String(step.category || '').toLowerCase()];
+          const catLabel = meta ? meta[langKey] : step.category;
 
           return (
             <View key={`step-${idx}`} style={[styles.stepRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              {/* Timeline Indicator */}
               <View style={styles.timelineCol}>
                 <View style={[styles.stepDot, { backgroundColor: theme.primary }]}>
                   <Text style={styles.stepDotText}>{idx + 1}</Text>
@@ -55,38 +85,71 @@ export const ChatbotOutingPlanCard: React.FC<ChatbotOutingPlanCardProps> = ({
                 {!isLast && <View style={[styles.stepConnector, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]} />}
               </View>
 
-              {/* Step Info */}
               <View
                 style={[
                   styles.stepContent,
                   {
                     alignItems: isRTL ? 'flex-end' : 'flex-start',
-                    marginBottom: isLast ? 0 : 16,
+                    marginBottom: isLast ? 0 : 14,
                   },
                 ]}
               >
-                <Text style={[styles.categoryLabel, { color: theme.textMuted }]}>
-                  {step.category}
-                </Text>
+                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 }}>
+                    {meta && <Ionicons name={meta.icon} size={13} color={theme.primary} />}
+                    <Text style={[styles.categoryLabel, { color: theme.textMuted, fontFamily: getAppFont('medium', false, isRTL) }]}>
+                      {catLabel}
+                    </Text>
+                  </View>
+                  {onReplaceStep && (
+                    <TouchableOpacity
+                      onPress={() =>
+                        onReplaceStep(
+                          language === 'ar'
+                            ? `بدل الخطوة ${idx + 1}`
+                            : language === 'en'
+                            ? `Change step ${idx + 1}`
+                            : idx === 0
+                            ? 'Remplace la première activité'
+                            : `Remplace l'étape ${idx + 1}`
+                        )
+                      }
+                      activeOpacity={0.7}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                    >
+                      <Ionicons name="swap-horizontal-outline" size={12} color={theme.primary} />
+                      <Text style={{ fontSize: 11, color: theme.primary, fontFamily: getAppFont('medium', false, isRTL) }}>
+                        {language === 'ar' ? 'تغيير' : language === 'en' ? 'Replace' : 'Remplacer'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
 
                 {activity ? (
                   <TouchableOpacity
                     style={[styles.activityPill, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F8FAFC' }]}
                     activeOpacity={0.75}
-                    onPress={() => onSelectActivityId?.(activity.id)}
+                    onPress={() => activity.id && onSelectActivityId?.(activity.id)}
                   >
-                    <Text style={[styles.activityName, { color: theme.textMain }]} numberOfLines={1}>
-                      {activity.name}
-                    </Text>
+                    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <Text style={[styles.activityName, { color: theme.textMain, flex: 1, fontFamily: getAppFont('semibold', false, isRTL) }]} numberOfLines={1}>
+                        {activity.name}
+                      </Text>
+                      {activity.priceLevel ? (
+                        <Text style={{ fontSize: 11, color: theme.primary, fontFamily: getAppFont('medium', false, isRTL) }}>
+                          {activity.priceLevel}
+                        </Text>
+                      ) : null}
+                    </View>
                     {activity.city ? (
-                      <Text style={[styles.activityCity, { color: theme.textMuted }]}>
+                      <Text style={[styles.activityCity, { color: theme.textMuted, fontFamily: getAppFont('regular', false, isRTL) }]}>
                         {activity.city}
                       </Text>
                     ) : null}
                   </TouchableOpacity>
                 ) : (
-                  <Text style={[styles.emptyStepText, { color: theme.textMuted }]}>
-                    {language === 'ar' ? 'في انتظار الاختيار...' : 'À déterminer...'}
+                  <Text style={[styles.emptyStepText, { color: theme.textMuted, fontFamily: getAppFont('regular', false, isRTL) }]}>
+                    {language === 'ar' ? 'في انتظار الاختيار...' : language === 'en' ? 'To be decided...' : 'À déterminer...'}
                   </Text>
                 )}
               </View>
@@ -109,22 +172,23 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
+    gap: 6,
+    marginBottom: 14,
   },
   headerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
   },
   stepsContainer: {
-    paddingLeft: 4,
+    width: '100%',
   },
   stepRow: {
+    alignItems: 'stretch',
     gap: 12,
   },
   timelineCol: {
     alignItems: 'center',
-    width: 22,
+    width: 24,
   },
   stepDot: {
     width: 22,
@@ -135,40 +199,41 @@ const styles = StyleSheet.create({
   },
   stepDotText: {
     color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
   },
   stepConnector: {
     width: 2,
     flex: 1,
     marginVertical: 4,
+    borderRadius: 1,
   },
   stepContent: {
     flex: 1,
+    gap: 4,
   },
   categoryLabel: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     textTransform: 'uppercase',
-    marginBottom: 3,
+    letterSpacing: 0.4,
   },
   activityPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
     width: '100%',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
   activityName: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
   activityCity: {
     fontSize: 11,
-    marginTop: 1,
+    marginTop: 2,
   },
   emptyStepText: {
-    fontSize: 12,
+    fontSize: 13,
     fontStyle: 'italic',
   },
 });
-
