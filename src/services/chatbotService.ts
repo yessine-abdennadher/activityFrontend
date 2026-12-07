@@ -207,45 +207,43 @@ export const chatbotService = {
    */
   async sendMessage(
     text: string,
-    options?: { hasGps?: boolean; coords?: any; userCity?: string }
+    options?: { hasGps?: boolean; coords?: any; userCity?: string; lang?: string }
   ): Promise<ChatbotReply> {
     const cleanText = text.trim();
     if (!cleanText) {
       throw new Error('Le message ne peut pas être vide.');
     }
 
-    let session = await this.getOrCreateSession('fr', false, options);
+    const activeLang = options?.lang || 'fr';
+    const stored = await this.getStoredSession();
+    let session = stored
+      ? { sessionId: stored.sessionId, sessionToken: stored.sessionToken }
+      : await this.getOrCreateSession(activeLang, false, options);
 
-    let res = await apiChatFetch('/chat/send', {
-      method: 'POST',
-      headers: {
-        'x-chat-session-token': session.sessionToken,
-      },
-      body: JSON.stringify({
-        sessionId: session.sessionId,
-        text: cleanText,
-        hasGps: Boolean(options?.hasGps),
-        coords: options?.coords || null,
-        userCity: options?.userCity || 'Sfax',
-      }),
-    });
-
-    // Si la session a expiré ou est introuvable côté serveur (404), recréer une session fraîche et retenter
-    if (res.status === 404) {
-      session = await this.getOrCreateSession('fr', true, options);
-      res = await apiChatFetch('/chat/send', {
+    const idemKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const postSend = (sess: { sessionId: string; sessionToken: string }) =>
+      apiChatFetch('/chat/send', {
         method: 'POST',
         headers: {
-          'x-chat-session-token': session.sessionToken,
+          'x-chat-session-token': sess.sessionToken,
+          'Idempotency-Key': idemKey,
         },
         body: JSON.stringify({
-          sessionId: session.sessionId,
+          sessionId: sess.sessionId,
           text: cleanText,
           hasGps: Boolean(options?.hasGps),
           coords: options?.coords || null,
-          userCity: options?.userCity || 'Sfax',
+          userCity: options?.userCity || undefined,
+          lang: activeLang,
         }),
       });
+
+    let res = await postSend(session);
+
+    // Si la session a expiré ou est introuvable côté serveur (404), recréer une session fraîche et retenter
+    if (res.status === 404) {
+      session = await this.getOrCreateSession(activeLang, true, options);
+      res = await postSend(session);
     }
 
     if (!res.ok) {

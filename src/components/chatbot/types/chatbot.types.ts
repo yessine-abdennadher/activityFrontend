@@ -12,12 +12,30 @@ export interface ChatCardItem {
   name: string;
   category?: string;
   city?: string;
-  rating?: number;
+  rating?: number | null;
   imageUrl?: string;
   priceLevel?: string | number;
   address?: string;
   amenities?: string[];
   matchScore?: number;
+  promotion?: {
+    isPromo: boolean;
+    promoLabel?: string;
+    discountPercent?: number;
+    targetItem?: string;
+  } | null;
+  events?: Array<{
+    title: string;
+    date?: string;
+    time?: string;
+    category?: string;
+  }>;
+}
+
+export interface ChatActionButton {
+  label: string;
+  actionType: string;
+  params?: Record<string, unknown>;
 }
 
 export interface OutingPlanStep {
@@ -37,7 +55,9 @@ export interface ChatbotMessage {
   suggestions?: string[];
   cards?: ChatCardItem[];
   planSteps?: OutingPlanStep[];
+  actionButtons?: ChatActionButton[];
   isError?: boolean;
+  retryText?: string;
   showExploreAction?: boolean;
 }
 

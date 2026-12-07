@@ -64,7 +64,8 @@ export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
           onSubmitEditing={onSend}
           returnKeyType="send"
           editable={!disabled}
-          multiline={false}
+          multiline
+          maxLength={1000}
           accessibilityLabel="Message à envoyer"
         />
       </View>

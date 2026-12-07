@@ -73,6 +73,19 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
           </View>
         ) : null}
 
+        {/* Badge Promo / Événement */}
+        {card.promotion?.isPromo ? (
+          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: '#10B981' }]}>
+            <Text style={styles.priceBadgeText}>
+              {card.promotion.promoLabel || (card.promotion.discountPercent ? `-${card.promotion.discountPercent}%` : 'Promo')}
+            </Text>
+          </View>
+        ) : card.events && card.events.length > 0 ? (
+          <View style={[styles.priceBadge, isRTL ? { left: 8, top: 38 } : { right: 8, top: 38 }, { backgroundColor: '#8B5CF6' }]}>
+            <Text style={styles.priceBadgeText}>{card.events[0].title || 'Event'}</Text>
+          </View>
+        ) : null}
+
         {/* Badge Prix / Budget */}
         {card.priceLevel ? (
           <View style={[styles.priceBadge, isRTL ? { left: 8 } : { right: 8 }]}>
@@ -111,7 +124,7 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
             </Text>
           </View>
 
-          {card.rating !== undefined ? (
+          {card.rating != null ? (
             <View style={[styles.ratingBadge, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Ionicons name="star" size={12} color="#F59E0B" />
               <Text style={[styles.ratingText, { color: theme.textMain }]}>

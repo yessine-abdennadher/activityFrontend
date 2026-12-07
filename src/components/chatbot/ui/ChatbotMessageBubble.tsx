@@ -17,12 +17,14 @@ interface ChatbotMessageBubbleProps {
   message: ChatbotMessage;
   onSelectActivityId?: (id: string) => void;
   onNavigateToHome?: () => void;
+  onRetry?: (text: string) => void;
 }
 
 export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
   message,
   onSelectActivityId,
   onNavigateToHome,
+  onRetry,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
@@ -73,6 +75,7 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
                 ? [styles.userBubble, { backgroundColor: theme.primary }]
                 : [
                     styles.botBubble,
+                    isRTL ? { borderTopLeftRadius: 20, borderTopRightRadius: 4 } : null,
                     {
                       backgroundColor: message.isError
                         ? isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2'
@@ -100,6 +103,23 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
               {displayText}
             </Text>
 
+            {/* Boutons d'action backend (HELP_GENERAL / navigation) */}
+            {Array.isArray(message.actionButtons) && message.actionButtons.length > 0 && onNavigateToHome && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {message.actionButtons.slice(0, 3).map((btn, i) => (
+                  <TouchableOpacity
+                    key={`act-btn-${i}`}
+                    style={[styles.actionCta, { backgroundColor: theme.primary }]}
+                    onPress={onNavigateToHome}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="compass-outline" size={14} color="#FFFFFF" />
+                    <Text style={styles.actionCtaText}>{btn.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
             {/* Action optionnelle explorer */}
             {message.showExploreAction && onNavigateToHome && (
               <TouchableOpacity
@@ -109,6 +129,20 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
               >
                 <Ionicons name="compass-outline" size={15} color="#FFFFFF" />
                 <Text style={styles.actionCtaText}>{t('chatbotExploreTrendingBtn')}</Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Bouton Réessayer sur erreur */}
+            {message.isError && message.retryText && onRetry && (
+              <TouchableOpacity
+                style={[styles.actionCta, { backgroundColor: '#EF4444', marginTop: 8 }]}
+                onPress={() => onRetry(message.retryText!)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="refresh-outline" size={14} color="#FFFFFF" />
+                <Text style={styles.actionCtaText}>
+                  {language === 'ar' ? 'إعادة المحاولة' : language === 'en' ? 'Retry' : 'Réessayer'}
+                </Text>
               </TouchableOpacity>
             )}
 

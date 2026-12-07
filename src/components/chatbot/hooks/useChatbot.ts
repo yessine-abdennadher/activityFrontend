@@ -27,6 +27,10 @@ export function useChatbot(): UseChatbotReturn {
   const initialLoadDone = useRef(false);
 
   const hasGps = permissionStatus === 'granted' || location.source === 'gps';
+  const locationRef = useRef({ hasGps, coords: location.coords, city: location.city });
+  useEffect(() => {
+    locationRef.current = { hasGps, coords: location.coords, city: location.city };
+  }, [hasGps, location.coords, location.city]);
 
   // Initialisation dynamique de la session et des suggestions depuis le backend
   useEffect(() => {
@@ -67,6 +71,7 @@ export function useChatbot(): UseChatbotReturn {
               suggestions: m.suggestions,
               cards: m.metadata?.cards,
               planSteps: m.metadata?.planSteps,
+              actionButtons: m.metadata?.actionButtons,
             };
           });
 
@@ -135,7 +140,7 @@ export function useChatbot(): UseChatbotReturn {
     return () => {
       isSubscribed = false;
     };
-  }, [language, t, hasGps, location.city]);
+  }, [language, t]);
 
   const sendMessage = useCallback(
     async (textToSend?: string) => {
@@ -149,14 +154,14 @@ export function useChatbot(): UseChatbotReturn {
         rawText.includes('Enable GPS') ||
         rawText.includes('تفعيل الموقع');
 
-      let currentHasGps = hasGps;
+      let currentHasGps = locationRef.current.hasGps;
       if (isGpsActionChip) {
         setIsTyping(true);
         const granted = await requestGpsLocation();
         currentHasGps = granted;
         rawText = granted
-          ? (language === 'ar' ? 'أماكن قريبة مني في صفاقس' : language === 'en' ? 'Near me in Sfax' : 'Sorties autour de moi à Sfax')
-          : (language === 'ar' ? 'خروجات في صفاقس' : language === 'en' ? 'Outings in Sfax' : 'Sorties à Sfax');
+          ? (language === 'ar' ? 'أماكن قريبة مني' : language === 'en' ? 'Near me' : 'Sorties autour de moi')
+          : (language === 'ar' ? 'خروجات' : language === 'en' ? 'Outings' : 'Sorties');
       }
 
       const now = new Date();
@@ -176,9 +181,18 @@ export function useChatbot(): UseChatbotReturn {
       try {
         const reply = await chatbotService.sendMessage(rawText, {
           hasGps: currentHasGps,
-          coords: location.coords,
-          userCity: location.city || 'Sfax',
+          coords: locationRef.current.coords,
+          userCity: locationRef.current.city || '',
+          lang: language,
         });
+        const freshSess = await chatbotService.getStoredSession();
+        if (freshSess) {
+          currentSessionRef.current = {
+            sessionId: freshSess.sessionId,
+            sessionToken: freshSess.sessionToken,
+          };
+          setActiveConversationId(freshSess.sessionId);
+        }
         const replyNow = new Date();
         const replyTimeStr = `${replyNow.getHours()}:${String(replyNow.getMinutes()).padStart(2, '0')}`;
 
@@ -190,6 +204,7 @@ export function useChatbot(): UseChatbotReturn {
           suggestions: reply.suggestions,
           cards: reply.metadata?.cards,
           planSteps: reply.metadata?.planSteps,
+          actionButtons: reply.metadata?.actionButtons,
         };
 
         setMessages((prev) => {
@@ -237,13 +252,14 @@ export function useChatbot(): UseChatbotReturn {
             text: fallbackText,
             time: errTimeStr,
             isError: true,
+            retryText: rawText,
           },
         ]);
       } finally {
         setIsTyping(false);
       }
     },
-    [inputVal, isTyping, language, hasGps, location.city, location.coords, requestGpsLocation]
+    [inputVal, isTyping, language, requestGpsLocation]
   );
 
   const resetChat = useCallback(async () => {
