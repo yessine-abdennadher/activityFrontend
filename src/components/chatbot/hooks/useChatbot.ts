@@ -197,7 +197,7 @@ export function useChatbot(): UseChatbotReturn {
         const replyTimeStr = `${replyNow.getHours()}:${String(replyNow.getMinutes()).padStart(2, '0')}`;
 
         const botMsg: ChatbotMessage = {
-          id: `bot-${Date.now()}`,
+          id: reply._id || reply.id || `bot-${Date.now()}`,
           sender: 'bot',
           text: reply.text,
           introText: reply.metadata?.introText,

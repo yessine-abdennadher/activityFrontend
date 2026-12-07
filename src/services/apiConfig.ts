@@ -16,15 +16,22 @@ export const SERVER_PORT = 5000;
  * - Web : utilise le hostname du navigateur
  * - Mobile (Android/iOS) : utilise l'adresse IP locale configurée ci-dessus
  */
+const IS_PROD_BUILD = typeof __DEV__ !== 'undefined' && !__DEV__;
+
 const getDefaultApiUrl = (): string => {
-  if (process.env.EXPO_PUBLIC_API_URL) {
-    return process.env.EXPO_PUBLIC_API_URL;
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    return envUrl;
+  }
+  if (IS_PROD_BUILD && Platform.OS !== 'web') {
+    throw new Error('[apiConfig] EXPO_PUBLIC_API_URL (https://) est obligatoire en build de production.');
   }
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const host = window.location.hostname || 'localhost';
-    return `http://${host}:${SERVER_PORT}/api`;
+    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+    return `${protocol}//${host}:${SERVER_PORT}/api`;
   }
-  // Sur appareil Android (physique sur le réseau Wi-Fi local ou émulateur)
+  // Sur appareil Android (physique sur le réseau Wi-Fi local ou émulateur) en développement uniquement
   return `http://${SERVER_IP}:${SERVER_PORT}/api`;
 };
 
@@ -50,6 +57,9 @@ export function setApiBaseUrl(newUrl: string): void {
  */
 export function getFallbackApiUrls(): string[] {
   const primary = getApiBaseUrl();
+  if (IS_PROD_BUILD) {
+    return [primary];
+  }
   const candidates = [
     primary,
     `http://${SERVER_IP}:${SERVER_PORT}/api`,

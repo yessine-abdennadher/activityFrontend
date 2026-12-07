@@ -39,6 +39,7 @@ export const STORAGE_KEYS = {
 const SECURE_KEYS = new Set<string>([
   STORAGE_KEYS.ACCESS_TOKEN,
   STORAGE_KEYS.REFRESH_TOKEN,
+  STORAGE_KEYS.CHAT_SESSION_TOKEN,
 ]);
 
 function isSecureKey(key: string): boolean {

@@ -32,6 +32,7 @@ export interface ChatMetadata {
 }
 
 export interface ChatbotReply {
+  _id?: string;
   id?: string;
   sender: 'bot';
   text: string;
