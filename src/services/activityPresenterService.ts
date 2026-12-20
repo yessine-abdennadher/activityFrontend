@@ -18,7 +18,7 @@ export const activityPresenterService = {
       return language === 'ar' ? 'مجاني' : language === 'fr' ? 'Gratuit' : 'Free';
     }
     if (price === undefined || price === null) {
-      return language === 'ar' ? 'مجاني' : language === 'fr' ? 'Gratuit' : 'Free';
+      return language === 'ar' ? 'السعر غير محدد' : language === 'fr' ? 'Prix non renseigné' : 'Price not provided';
     }
     return `${price} DT`;
   },

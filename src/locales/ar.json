@@ -116,6 +116,8 @@
   "addToFavorites": "إضافة للمفضلة",
   "notRated": "غير مقيم",
   "freePrice": "مجاني",
+  "unknownPrice": "السعر غير محدد",
+  "durationNotProvided": "المدة غير محددة",
   "perPerson": "/شخص",
   "reviewsTitle": "التقييمات والتعليقات",
   "writeReview": "أضف تعليقك وتقييمك بالنجوم",

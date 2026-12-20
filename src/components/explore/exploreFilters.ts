@@ -38,11 +38,12 @@ export function filterActivities(
 
     const budgetMatches =
       !budget ||
+      (activity.price !== undefined &&
       (budget === '30'
         ? activity.price <= 30
         : budget === '10'
         ? activity.price <= 10
-        : true);
+        : true));
 
     const distanceMatches =
       !distance ||

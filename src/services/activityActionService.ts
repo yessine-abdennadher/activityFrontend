@@ -8,6 +8,7 @@ export interface ShareActivityParams {
   reviewsCount?: number;
   notRatedText?: string;
   freePriceText?: string;
+  unknownPriceText?: string;
 }
 
 export interface MapNavigationParams {
@@ -33,7 +34,8 @@ export const activityActionService = {
    * Effectue un appel téléphonique direct avec gestion d'erreurs et repli
    */
   async callVenue(phone?: string, fallbackLabel = 'Téléphone'): Promise<boolean> {
-    const rawPhone = phone || '+216 74 200 100';
+    const rawPhone = phone?.trim();
+    if (!rawPhone) return false;
     const cleanPhone = rawPhone.replace(/[^\d+]/g, '');
     const url = `tel:${cleanPhone}`;
 
@@ -63,7 +65,8 @@ export const activityActionService = {
     customMessage,
     fallbackLabel = 'WhatsApp',
   }: WhatsAppBookingParams): Promise<boolean> {
-    const rawWa = whatsapp || phone || '98 200 100';
+    const rawWa = whatsapp?.trim() || phone?.trim();
+    if (!rawWa) return false;
     const cleanWa = rawWa.replace(/[^\d]/g, '');
     const finalWa = cleanWa.startsWith('216') ? cleanWa : `216${cleanWa}`;
     const message =
@@ -129,11 +132,12 @@ export const activityActionService = {
     reviewsCount = 0,
     notRatedText = 'Non noté',
     freePriceText = 'Gratuit',
+    unknownPriceText = 'Prix non renseigné',
   }: ShareActivityParams): Promise<boolean> {
     try {
       const scoreText =
         reviewsCount > 0 && rating !== undefined ? `⭐ ${rating}/5 (${reviewsCount})` : notRatedText;
-      const priceText = price === 0 ? freePriceText : price ? `${price} DT` : freePriceText;
+      const priceText = price === undefined ? unknownPriceText : price === 0 ? freePriceText : `${price} DT`;
       const locationText = city ? ` (${city})` : '';
 
       await Share.share({

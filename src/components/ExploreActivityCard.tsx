@@ -29,7 +29,9 @@ export const ExploreActivityCard: React.FC<ExploreActivityCardProps> = ({
   const locationText = getActivityLocalizedText(activity, 'location', language);
 
   const priceLabel =
-    activity.price === 0
+    activity.price === undefined
+      ? t('unknownPrice')
+      : activity.price === 0
       ? t('freePrice')
       : language === 'ar'
       ? `${activity.price} د.ت`

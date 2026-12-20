@@ -18,8 +18,8 @@ export interface Activity {
   cityAr?: string;
   cityFr?: string;
   cityEn?: string;
-  price: number;
-  duration: string;
+  price?: number;
+  duration?: string;
   distance: string;
   rating: number;
   image: string;

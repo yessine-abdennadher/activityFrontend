@@ -289,7 +289,7 @@ export const GoogleMapView: React.FC<GoogleMapViewProps> = ({
                     act.latitude,
                     act.longitude
                   )
-                  : act.distanceKm ?? 2.5;
+                  : act.distanceKm;
 
               return (
                 <MapActivityCard

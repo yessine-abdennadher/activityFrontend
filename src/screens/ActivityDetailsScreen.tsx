@@ -337,6 +337,7 @@ export default function ActivityDetailsScreen({
       reviewsCount,
       notRatedText: t('notRated'),
       freePriceText: t('freePrice'),
+      unknownPriceText: t('unknownPrice'),
     });
   };
 
@@ -695,7 +696,7 @@ export default function ActivityDetailsScreen({
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
+        {activity.phone && <TouchableOpacity
           style={[
             styles.stickySecondaryBtn,
             {
@@ -710,16 +711,16 @@ export default function ActivityDetailsScreen({
           <Text style={[styles.stickySecondaryText, { color: theme.textMain }]}>
             Appeler
           </Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
-        <TouchableOpacity
+        {(activity.whatsapp || activity.phone) && <TouchableOpacity
           style={styles.stickyPrimaryBtn}
           onPress={handleWhatsApp}
           activeOpacity={0.85}
         >
           <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
           <Text style={styles.stickyPrimaryText}>WhatsApp</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
     </View>
   );

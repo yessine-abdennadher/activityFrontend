@@ -116,6 +116,8 @@
   "addToFavorites": "Ajouter aux favoris",
   "notRated": "Non noté",
   "freePrice": "Gratuit",
+  "unknownPrice": "Prix non renseigné",
+  "durationNotProvided": "Durée non renseignée",
   "perPerson": "/pers",
   "reviewsTitle": "Avis & Commentaires",
   "writeReview": "Écrire un avis & Noter",

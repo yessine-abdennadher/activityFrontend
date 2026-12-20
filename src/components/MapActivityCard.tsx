@@ -57,7 +57,9 @@ export const MapActivityCard: React.FC<MapActivityCardProps> = ({
   const title = getActivityLocalizedText(activity, 'name', language);
 
   const priceLabel =
-    activity.price === 0
+    activity.price === undefined
+      ? t('unknownPrice')
+      : activity.price === 0
       ? t('freePrice')
       : `${activity.price} DT`;
 

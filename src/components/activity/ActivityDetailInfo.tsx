@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Activity } from '../../types';
 import { ThemeColors } from '../../theme/theme';
 import { activityPresenterService } from '../../services/activityPresenterService';
+import { useTranslation } from '../../hooks/useTranslation';
 
 interface ActivityDetailInfoProps {
   activity: Activity;
@@ -30,6 +31,7 @@ export const ActivityDetailInfo: React.FC<ActivityDetailInfoProps> = ({
   language,
   mode = 'full',
 }) => {
+  const { t } = useTranslation();
   const priceDisplay = activityPresenterService.formatPrice(activity.price, language);
   const { hasReviews, ratingText } = activityPresenterService.formatRating(
     rating,
@@ -145,7 +147,7 @@ export const ActivityDetailInfo: React.FC<ActivityDetailInfoProps> = ({
                 {language === 'ar' ? 'المدة' : 'Durée'}
               </Text>
               <Text style={[styles.infoValue, { color: theme.textMain }]}>
-                {activity.duration || '1h 30'}
+                {activity.duration || t('durationNotProvided')}
               </Text>
             </View>
 

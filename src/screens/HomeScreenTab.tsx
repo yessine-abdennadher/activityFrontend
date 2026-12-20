@@ -80,7 +80,7 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
   // Dynamically compute real distance and active language (FR, AR, EN) for each activity
   const localizedActivities = activities.map((act) => {
     let distanceStr = act.distance;
-    let distanceKmVal = act.distanceKm ?? 5.0;
+    let distanceKmVal = act.distanceKm;
 
     if (act.latitude && act.longitude && location.coords) {
       const calculatedKm = calculateDistanceKm(

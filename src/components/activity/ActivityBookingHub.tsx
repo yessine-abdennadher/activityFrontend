@@ -42,8 +42,6 @@ export const ActivityBookingHub: React.FC<ActivityBookingHubProps> = ({
   onToggleFavorite,
 }) => {
   const { t } = useTranslation();
-  const displayPhone = phone || '+216 74 200 100';
-
   const handleCall = () => {
     if (onCall) {
       onCall();
@@ -85,6 +83,7 @@ export const ActivityBookingHub: React.FC<ActivityBookingHubProps> = ({
         name: activityName || 'ActivityTN',
         notRatedText: t('notRated'),
         freePriceText: t('freePrice'),
+        unknownPriceText: t('unknownPrice'),
       });
     }
   };
@@ -104,9 +103,9 @@ export const ActivityBookingHub: React.FC<ActivityBookingHubProps> = ({
       </Text>
 
       {/* Rangée des boutons d'action rapide : Appel direct + WhatsApp direct */}
-      <View style={styles.contactRow}>
+      {(Boolean(phone) || Boolean(whatsapp)) && <View style={styles.contactRow}>
         {/* Bouton Appel Direct */}
-        <TouchableOpacity
+        {phone && <TouchableOpacity
           accessibilityLabel={t('callVenue')}
           accessibilityRole="button"
           onPress={handleCall}
@@ -119,13 +118,13 @@ export const ActivityBookingHub: React.FC<ActivityBookingHubProps> = ({
           <View style={styles.contactTextContainer}>
             <Text style={styles.contactBtnTitle}>{t('callVenue')}</Text>
             <Text style={styles.contactBtnSub} numberOfLines={1}>
-              {displayPhone}
+              {phone}
             </Text>
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         {/* Bouton WhatsApp Réservation */}
-        <TouchableOpacity
+        {(whatsapp || phone) && <TouchableOpacity
           accessibilityLabel={t('whatsappBooking')}
           accessibilityRole="button"
           onPress={handleWhatsApp}
@@ -141,8 +140,8 @@ export const ActivityBookingHub: React.FC<ActivityBookingHubProps> = ({
               {t('instantChat')}
             </Text>
           </View>
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>}
+      </View>}
 
       {/* Bouton Itinéraire GPS Réel (Google Maps / Apple Maps) */}
       <TouchableOpacity

@@ -232,10 +232,10 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
             <View style={styles.ratingRow}>
               <Ionicons name="star" size={13} color="#F59E0B" />
               <Text style={styles.ratingNumber}>
-                {activity.rating ? activity.rating.toFixed(1) : '4.8'}
+                {activity.rating ? activity.rating.toFixed(1) : '0.0'}
               </Text>
               <Text style={[styles.ratingCount, { color: theme.textMuted }]}>
-                ({activity.reviewsCount || 120} avis)
+                ({activity.reviewsCount ?? 0} {t('reviewsBadge')})
               </Text>
             </View>
           </View>

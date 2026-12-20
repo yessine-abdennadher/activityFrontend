@@ -116,6 +116,8 @@
   "addToFavorites": "Add to Favorites",
   "notRated": "Not rated",
   "freePrice": "Free",
+  "unknownPrice": "Price not provided",
+  "durationNotProvided": "Duration not provided",
   "perPerson": "/person",
   "reviewsTitle": "Reviews & Comments",
   "writeReview": "Write a review & Rate",
