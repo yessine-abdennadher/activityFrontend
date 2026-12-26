@@ -50,44 +50,8 @@ export const PartnerEventsSection: React.FC<PartnerEventsSectionProps> = ({
     return list;
   }, [activities, nowTime]);
 
-  // Si aucune activité n'a d'événement dans la base pour le moment, créer une liste démo basée sur les partenaires existants
-  const displayList = activitiesWithEvents.length > 0
-    ? activitiesWithEvents
-    : activities.slice(0, 4).map((act, idx) => ({
-        ...act,
-        events: [
-          {
-            id: `evt-demo-${idx}`,
-            title:
-              idx === 0
-                ? 'Mohamed Live Acoustique'
-                : idx === 1
-                ? 'Live Jazz & Saxophone Night'
-                : idx === 2
-                ? 'Stand-up Comedy Live'
-                : 'Oriental Oud Session Live',
-            image:
-              idx === 0
-                ? 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=800&q=80'
-                : idx === 1
-                ? 'https://images.unsplash.com/photo-1511192336575-5a79af67a629?auto=format&fit=crop&w=800&q=80'
-                : idx === 2
-                ? 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=800&q=80'
-                : 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&w=800&q=80',
-            date: idx === 0 ? '15 Oct 2026' : idx === 1 ? '17 Oct 2026' : idx === 2 ? '18 Oct 2026' : '24 Oct 2026',
-            time: '21:00',
-            price: idx === 0 ? 0 : idx === 1 ? 25 : idx === 2 ? 15 : 0,
-            description:
-              idx === 0
-                ? 'Ambiance intimiste à la bougie, musique acoustique live et cocktails signature. Entrée libre.'
-                : idx === 1
-                ? 'Une nuit magique rythmée par le quartet jazz de Sfax. Saxophone envoûtant et dîner gastronomique.'
-                : idx === 2
-                ? 'Rires et bonne humeur au rendez-vous avec les meilleurs humoristes de la scène tunisienne.'
-                : 'Mélodies d’Orient au luth et percussions traditionnelles pour une veillée inoubliable.',
-          },
-        ],
-      }));
+  // Aucun événement fictif : si la base ne contient aucun événement actif, masquer la section.
+  const displayList = activitiesWithEvents;
 
   if (displayList.length === 0) return null;
 

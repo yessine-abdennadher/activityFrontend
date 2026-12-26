@@ -1,10 +1,11 @@
 /**
  * activityService.ts
  * Service de gestion des activités avec authentification JWT Bearer Token.
- * En cas d'échec réseau, repli gracieux sur les données locales (mockData).
+ * Les erreurs réseau sont propagées via `parseApiError()` sans données fictives.
  */
 
 import { getApiBaseUrl, getFallbackApiUrls, setApiBaseUrl } from './apiConfig';
+import { fetchWithTimeout, parseApiError } from './apiClient';
 import { getAuthToken, refreshAccessToken } from './authService';
 import type { Activity, Category } from '../types';
 import { CATEGORIES, LocalizedCategory, setDynamicCategories } from '../constants/categories';
@@ -28,15 +29,6 @@ function buildHeaders(requiresAuth = false): HeadersInit {
     throw new Error('Authentification requise. Veuillez vous connecter.');
   }
   return headers;
-}
-
-/**
- * Exécute un fetch avec un timeout strict pour ne jamais figer l'application mobile
- */
-function fetchWithTimeout(url: string, opts: RequestInit = {}, timeoutMs = 3000): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { ...opts, signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -183,6 +175,12 @@ function mapActivity(raw: Record<string, unknown>): Activity {
     sportsBroadcast: raw.sportsBroadcast !== undefined ? Boolean(raw.sportsBroadcast) : undefined,
     liveMusic: raw.liveMusic !== undefined ? Boolean(raw.liveMusic) : undefined,
     sportTypes: Array.isArray(raw.sportTypes) ? (raw.sportTypes as string[]) : undefined,
+    matchScore: typeof raw.matchScore === 'number' ? raw.matchScore : undefined,
+    estimatedTotalPrice: typeof raw.estimatedTotalPrice === 'number' ? raw.estimatedTotalPrice : null,
+    estimatedDuration: typeof raw.estimatedDuration === 'number' ? raw.estimatedDuration : null,
+    reasons: Array.isArray(raw.reasons) ? (raw.reasons as string[]) : undefined,
+    warnings: Array.isArray(raw.warnings) ? (raw.warnings as string[]) : undefined,
+    isSponsored: Boolean(raw.isSponsored),
   };
 }
 
@@ -823,7 +821,7 @@ export function localizeActivity(activity: Activity, language: 'ar' | 'fr' | 'en
 
 /**
  * Récupère la liste des activités depuis le backend (optimisé par page de 20).
- * En cas d'erreur réseau ou base vide, retourne les données réelles et vérifiées de Sfax.
+ * Lève une erreur en cas d'échec réseau/API pour que l'UI distingue vide, cache réel et erreur.
  */
 export async function getActivities(filters: ActivityFilters = {}): Promise<Activity[]> {
   const result = await getPaginatedActivities(filters);
@@ -838,69 +836,39 @@ export async function getPaginatedActivities(filters: ActivityFilters = {}): Pro
   const page = Math.max(1, filters.page || 1);
   const limit = Math.min(100, Math.max(1, filters.limit || 20));
 
-  try {
-    const params = new URLSearchParams();
-    if (filters.city) params.set('city', filters.city);
-    if (filters.category) params.set('category', filters.category);
-    if (filters.search) params.set('search', filters.search);
-    params.set('page', String(page));
-    params.set('limit', String(limit));
+  const params = new URLSearchParams();
+  if (filters.city) params.set('city', filters.city);
+  if (filters.category) params.set('category', filters.category);
+  if (filters.search) params.set('search', filters.search);
+  params.set('page', String(page));
+  params.set('limit', String(limit));
 
-    const query = `?${params.toString()}`;
-    console.log(`[activityService] 🚀 Envoi requête GET ${getApiBaseUrl()}/activities${query}...`);
+  const query = `?${params.toString()}`;
+  console.log(`[activityService] 🚀 Envoi requête GET ${getApiBaseUrl()}/activities${query}...`);
 
-    const response = await apiFetch(`/activities${query}`, { method: 'GET' });
-
-    if (response.ok) {
-      const payload = await response.json();
-      if (Array.isArray(payload.activities)) {
-        const mapped = (payload.activities as Record<string, unknown>[]).map(mapActivity);
-        const total = typeof payload.total === 'number' ? payload.total : mapped.length;
-        const totalPages = typeof payload.totalPages === 'number' ? payload.totalPages : Math.ceil(total / limit) || 1;
-        const hasMore = typeof payload.hasMore === 'boolean' ? payload.hasMore : page < totalPages;
-
-        console.log(`[activityService] ✅ Page ${page}/${totalPages} (${mapped.length} activités, hasMore=${hasMore})`);
-        return {
-          activities: mapped,
-          total,
-          page,
-          totalPages,
-          hasMore,
-          electricityAlertActive: Boolean(payload.electricityAlertActive),
-        };
-      }
-    }
-  } catch (error) {
-    console.warn(`[activityService] ℹ️ Utilisation du catalogue local Sfax (backend hors-ligne ou vide):`, error);
+  const response = await apiFetch(`/activities${query}`, { method: 'GET' });
+  if (!response.ok) {
+    throw await parseApiError(response, `Erreur API activités (${response.status})`);
   }
 
-  // Filtrage et découpage local robuste sur les activités authentiques de Sfax
-  let localActivities = [...DEFAULT_SFAX_ACTIVITIES];
-  if (filters.category) {
-    localActivities = localActivities.filter((a) => a.category === filters.category);
-  }
-  if (filters.search) {
-    const s = filters.search.toLowerCase();
-    localActivities = localActivities.filter(
-      (a) =>
-        a.name.toLowerCase().includes(s) ||
-        (a.description && a.description.toLowerCase().includes(s)) ||
-        (a.location && a.location.toLowerCase().includes(s))
-    );
+  const payload = await response.json();
+  if (!Array.isArray(payload.activities)) {
+    throw new Error('Format de réponse invalide pour /activities');
   }
 
-  const total = localActivities.length;
-  const totalPages = Math.ceil(total / limit) || 1;
-  const startIndex = (page - 1) * limit;
-  const pagedActivities = localActivities.slice(startIndex, startIndex + limit);
+  const mapped = (payload.activities as Record<string, unknown>[]).map(mapActivity);
+  const total = typeof payload.total === 'number' ? payload.total : mapped.length;
+  const totalPages = typeof payload.totalPages === 'number' ? payload.totalPages : Math.ceil(total / limit) || 1;
+  const hasMore = typeof payload.hasMore === 'boolean' ? payload.hasMore : page < totalPages;
 
+  console.log(`[activityService] ✅ Page ${page}/${totalPages} (${mapped.length} activités, hasMore=${hasMore})`);
   return {
-    activities: pagedActivities,
+    activities: mapped,
     total,
     page,
     totalPages,
-    hasMore: page < totalPages,
-    electricityAlertActive: false,
+    hasMore,
+    electricityAlertActive: Boolean(payload.electricityAlertActive),
   };
 }
 
@@ -934,9 +902,13 @@ export async function getCategories(): Promise<Category[]> {
 
 
 export interface RecommendationFilters {
+  cityId?: string;
+  location?: { latitude: number; longitude: number };
   group?: 'Solo' | 'Couple' | 'Amis' | 'Famille';
+  groupSize?: number;
   budget?: string;
   budgetMax?: number;
+  budgetType?: 'total' | 'per_person';
   duration?: string;
   durationMin?: number;
   durationMax?: number;
@@ -944,36 +916,51 @@ export interface RecommendationFilters {
   mood?: string;
   distance?: string;
   distanceMax?: number;
+  openNow?: boolean;
   situation?: 'hot' | 'rain' | 'powercut' | 'open_now' | 'surprise_me';
 }
 
 /**
  * Récupère des activités recommandées depuis le backend via POST /api/activities/recommendations.
- * Interroge exclusivement MongoDB.
+ * Propage les erreurs API (REC-16) pour distinguer erreur réseau et 0 résultat.
  */
 export async function getRecommendations(
   filters: RecommendationFilters = {},
-  sortBy: 'rating' | 'price' | 'distance' = 'rating'
+  sortBy: 'rating' | 'price' | 'distance' = 'rating',
+  lang = 'fr'
 ): Promise<Activity[]> {
-  try {
-    console.log(`[activityService] 🎯 Envoi de la requête de recommandation au backend...`);
-    const response = await apiFetch('/activities/recommendations', {
-      method: 'POST',
-      body: JSON.stringify({ filters, sortBy }),
-    });
-
-    if (!response.ok) {
-      console.warn(`[activityService] ⚠️ Erreur API recommandations (${response.status})`);
-      return [];
-    }
-
-    const payload = await response.json();
-    console.log(`[activityService] 🎯 ${payload.activities?.length || 0} recommandations reçues du backend MongoDB !`);
-    return (payload.activities as Record<string, unknown>[]).map(mapActivity);
-  } catch (error) {
-    console.warn('[activityService] ⚠️ Erreur réseau recommandations:', error);
-    return [];
+  const payloadFilters: Record<string, unknown> = { ...filters };
+  if (filters.budgetMax !== undefined) {
+    payloadFilters.budget = { amount: filters.budgetMax, type: filters.budgetType || 'per_person' };
   }
+  if (filters.category) {
+    payloadFilters.categories = [filters.category];
+  }
+  if (filters.durationMax !== undefined) {
+    payloadFilters.availableMinutes = filters.durationMax;
+  }
+  if (filters.distanceMax !== undefined) {
+    payloadFilters.maxDistanceKm = filters.distanceMax;
+  }
+  if (filters.openNow || filters.situation === 'open_now') {
+    payloadFilters.openNow = true;
+  }
+
+  const response = await apiFetch('/activities/recommendations', {
+    method: 'POST',
+    body: JSON.stringify({ filters: payloadFilters, sortBy, lang }),
+  });
+
+  if (!response.ok) {
+    throw await parseApiError(response, `Erreur API recommandations (${response.status})`);
+  }
+
+  const payload = await response.json();
+  if (!Array.isArray(payload.activities)) {
+    throw new Error('Format de réponse invalide pour /activities/recommendations');
+  }
+
+  return (payload.activities as Record<string, unknown>[]).map(mapActivity);
 }
 
 /**

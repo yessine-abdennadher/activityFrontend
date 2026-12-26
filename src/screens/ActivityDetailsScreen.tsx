@@ -21,6 +21,9 @@ import { ActivityLoyaltyCard } from '../components/activity/ActivityLoyaltyCard'
 import { ActivityReviewsSection } from '../components/activity/ActivityReviewsSection';
 import { ActivityScheduleBadge } from '../components/activity/ActivityScheduleBadge';
 import { ActivityMenuSection } from '../components/activity/ActivityMenuSection';
+import { ActivityLiveStatusBanner } from '../components/activity/ActivityLiveStatusBanner';
+import { ActivityReportModal } from '../components/activity/ActivityReportModal';
+import { getActivityLive, type ActivityLiveSummary } from '../services/liveService';
 import {
   getActivityReviews,
   addActivityReview,
@@ -94,6 +97,10 @@ export default function ActivityDetailsScreen({
   // Onglet actif de la fiche : 'info' | 'menu' | 'reviews'
   const [activeTab, setActiveTab] = useState<'info' | 'menu' | 'reviews'>('info');
 
+  // WIN LIVE : statut temps réel & modal de signalement communautaire
+  const [liveSummary, setLiveSummary] = useState<ActivityLiveSummary | null>(null);
+  const [reportModalVisible, setReportModalVisible] = useState(false);
+
   const hasMenu = useMemo(() => {
     return Boolean(
       activity.menuImageUrl ||
@@ -132,11 +139,25 @@ export default function ActivityDetailsScreen({
     } finally {
       setIsLoadingReviews(false);
     }
-  }, [activity.id]);
+  }, [activity.id, isPartnerPreview]);
 
   useEffect(() => {
     fetchReviews();
   }, [fetchReviews]);
+
+  const loadLiveSummary = useCallback(async () => {
+    if (!activity.id || isPartnerPreview) return;
+    try {
+      const summary = await getActivityLive(activity.id);
+      setLiveSummary(summary);
+    } catch {
+      // Ne pas bloquer la fiche si le statut LIVE est indisponible
+    }
+  }, [activity.id, isPartnerPreview]);
+
+  useEffect(() => {
+    void loadLiveSummary();
+  }, [loadLiveSummary]);
 
   useEffect(() => {
     if (activity.id) {
@@ -482,6 +503,36 @@ export default function ActivityDetailsScreen({
               isDark={isDark}
             />
           )}
+
+          {!isPartnerPreview && liveSummary && (
+            <View style={{ marginBottom: 12 }}>
+              <ActivityLiveStatusBanner
+                live={liveSummary}
+                theme={theme}
+                isDark={isDark}
+                language={language}
+                onPressReport={() => {
+                  if (!currentUser) {
+                    Alert.alert(t('loginRequired'), t('loginRequiredReview'));
+                    return;
+                  }
+                  setReportModalVisible(true);
+                }}
+              />
+            </View>
+          )}
+
+          <ActivityReportModal
+            visible={reportModalVisible}
+            activityId={activity.id}
+            activityName={localizedName}
+            theme={theme}
+            isDark={isDark}
+            onClose={() => setReportModalVisible(false)}
+            onSubmitted={() => {
+              void loadLiveSummary();
+            }}
+          />
 
           {/* 2.4 Barre d'onglets segmentée : Infos | La Carte (si dispo) | Avis */}
           <View

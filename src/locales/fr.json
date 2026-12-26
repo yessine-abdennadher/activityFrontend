@@ -432,5 +432,19 @@
   "chatbotConfirmClearMsg": "Voulez-vous vraiment effacer toutes les discussions enregistrées ?",
   "chatbotActiveChat": "En cours",
   "chatbotDeleteDiscussion": "Supprimer",
-  "chatbotConfirmDeleteMsg": "Supprimer cette discussion ?"
+  "chatbotConfirmDeleteMsg": "Supprimer cette discussion ?",
+  "winLiveReliability": "WIN LIVE · Fiabilité",
+  "winLiveReportBtn": "Signaler",
+  "winLiveOpenConfirmed": "Ouvert (confirmé)",
+  "winLiveClosedConfirmed": "Fermé (confirmé)",
+  "winLiveAvailable": "Places disponibles",
+  "winLiveBusy": "Affluence modérée",
+  "winLiveFull": "Complet",
+  "winLivePowerOn": "Électricité ON",
+  "winLivePowerOff": "Coupure signalée",
+  "winLiveAcOn": "Clim ON",
+  "winLiveAcOff": "Clim OFF",
+  "winLiveUnconfirmed": "Statut temps réel non confirmé récemment",
+  "winLiveLastConfirmed": "Confirmé à",
+  "winLiveCommunityAlerts": "alerte(s) communautaire(s) en attente de confirmation partenaire"
 }

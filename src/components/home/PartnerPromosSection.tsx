@@ -52,33 +52,8 @@ export const PartnerPromosSection: React.FC<PartnerPromosSectionProps> = ({
     });
   }, [activities, nowTime]);
 
-  // Si aucune promo n'est encore enregistrée dans la base, alimenter avec 3 démos basées sur les établissements réels
-  const displayList = promoActivities.length > 0
-    ? promoActivities
-    : activities.slice(0, 4).map((act, idx) => ({
-        ...act,
-        promotion: {
-          isPromo: true,
-          discountPercent: idx === 0 ? 40 : idx === 1 ? 30 : idx === 2 ? 25 : 20,
-          promoLabel:
-            idx === 0
-              ? 'Get Special Offer · Menu Duo & Boissons'
-              : idx === 1
-              ? '1 Pizza Achetée = 1 Boisson Offerte'
-              : idx === 2
-              ? 'Formule Goûter Gourmand à 7 DT au lieu de 11 DT'
-              : '-20% sur toute l\'addition du soir',
-          targetItem: idx === 1 ? 'Pizzas & Boissons' : idx === 2 ? 'Formule Goûter' : undefined,
-          validUntil:
-            idx === 0
-              ? 'Jusqu’au 31 Oct'
-              : idx === 1
-              ? 'Ce week-end'
-              : idx === 2
-              ? 'Valable 48h'
-              : 'Jusqu’à dimanche',
-        },
-      }));
+  // Aucune promo fictive : si la base ne contient aucune offre active, masquer la section.
+  const displayList = promoActivities;
 
   if (displayList.length === 0) return null;
 
@@ -128,6 +103,7 @@ export const PartnerPromosSection: React.FC<PartnerPromosSectionProps> = ({
               key={`promo-${act.id}`}
               activity={act}
               promotion={promo}
+              remainingQuantity={(promo as any)?.remainingQuantity ?? null}
               onPress={(selected) => setSelectedPromoActivity(selected)}
             />
           );
@@ -159,6 +135,8 @@ export const PartnerPromosSection: React.FC<PartnerPromosSectionProps> = ({
         visible={selectedPromoActivity !== null}
         activity={selectedPromoActivity}
         promotion={selectedPromoActivity?.promotion || null}
+        promotionId={(selectedPromoActivity?.promotion as any)?.promotionId || (selectedPromoActivity?.promotion as any)?.id}
+        remainingQuantity={(selectedPromoActivity?.promotion as any)?.remainingQuantity ?? null}
         onClose={() => setSelectedPromoActivity(null)}
         onViewEstablishment={(act) => {
           setSelectedPromoActivity(null);

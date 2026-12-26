@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../context/AppPreferencesContext';
 import { getActivityLocalizedText } from '../../services/activityService';
+import { claimPromotion, type OfferClaimResult } from '../../services/promotionService';
 import { ScrollableModal } from '../ui/ScrollableModal';
 import type { Activity, ActivityPromotion } from '../../types';
 import type { ThemeColors } from '../../theme/theme';
@@ -20,6 +21,9 @@ export interface PromoDetailModalProps {
   visible: boolean;
   activity: Activity | null;
   promotion: ActivityPromotion | null;
+  promotionId?: string;
+  remainingQuantity?: number | null;
+  onRequireAuth?: () => void;
   onClose: () => void;
   onViewEstablishment: (activity: Activity) => void;
   theme?: ThemeColors;
@@ -33,6 +37,9 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
   visible,
   activity,
   promotion,
+  promotionId,
+  remainingQuantity,
+  onRequireAuth,
   onClose,
   onViewEstablishment,
   theme: customTheme,
@@ -41,6 +48,10 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
   const theme = customTheme || ctxTheme;
 
   const [copiedCode, setCopiedCode] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  const [claimResult, setClaimResult] = useState<OfferClaimResult | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [requiresAuth, setRequiresAuth] = useState(false);
 
   if (!activity || !promotion) return null;
 
@@ -48,14 +59,49 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
   const establishmentCity = getActivityLocalizedText(activity, 'city', language as any);
   const establishmentCategory = activity.category || 'Restaurant & Café';
 
-  const promoImage =
-    activity.image ||
-    'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1000&q=80';
+  const promoImage = activity.image || null;
+  const discountVal = promotion.discountPercent || 0;
+  const activePromotionId = promotionId || (promotion as any)?.promotionId || (promotion as any)?.id || null;
 
-  const discountVal = promotion.discountPercent || 20;
-  const promoCode = `PROMO-${establishmentName.slice(0, 3).toUpperCase()}${discountVal}`;
+  const handleClaimOffer = async () => {
+    if (!activePromotionId || claiming) return;
+    setClaiming(true);
+    setClaimError(null);
+    setRequiresAuth(false);
+    try {
+      const claim = await claimPromotion(String(activePromotionId));
+      setClaimResult(claim);
+    } catch (err: any) {
+      const status = err?.status || err?.statusCode;
+      if (status === 401) {
+        setRequiresAuth(true);
+        setClaimError(
+          language === 'ar'
+            ? 'يرجى تسجيل الدخول للمطالبة بهذا العرض.'
+            : 'Connectez-vous pour réclamer cette offre et obtenir votre code unique.'
+        );
+      } else {
+        setClaimError(
+          err?.message ||
+            (language === 'ar'
+              ? 'تعذر المطالبة بهذا العرض حالياً.'
+              : 'Impossible de réclamer cette offre pour le moment.')
+        );
+      }
+    } finally {
+      setClaiming(false);
+    }
+  };
 
-  const handleCopyCode = () => {
+  const handleCopyCode = async () => {
+    if (!claimResult?.code) return;
+    try {
+      await Share.share({
+        message: `${claimResult.code} — Offre "${promotion.promoLabel}" chez ${establishmentName}`,
+      });
+    } catch {
+      // Ignorer annulation
+    }
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2500);
   };
@@ -88,8 +134,9 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
 
   const handleShare = async () => {
     try {
+      const discountTxt = discountVal > 0 ? `-${discountVal}%` : promotion.promoLabel;
       await Share.share({
-        message: `🏷️ Bon Plan exclusif: -${discountVal}% chez ${establishmentName} (${establishmentCity}) ! Retrouvez l'offre sur l'application ActivityTN.`,
+        message: `Bon Plan exclusif: ${discountTxt} chez ${establishmentName} (${establishmentCity}) ! Retrouvez l'offre sur l'application ActivityTN.`,
       });
     } catch {
       // Ignorer annulation
@@ -106,11 +153,17 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
     >
       {/* ── BANNIÈRE PHOTO DE L'OFFRE ── */}
       <View style={styles.heroCard}>
-        <Image
-          source={{ uri: promoImage }}
-          style={styles.heroImage}
-          resizeMode="cover"
-        />
+        {promoImage ? (
+          <Image
+            source={{ uri: promoImage }}
+            style={styles.heroImage}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.heroImage, styles.heroFallback]}>
+            <Ionicons name="pricetag" size={44} color="#64748B" />
+          </View>
+        )}
         <View style={styles.heroGradient} />
 
         {/* Bouton Partage en haut à droite */}
@@ -146,39 +199,104 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
 
         {promotion.promoType === 'item' && Boolean(promotion.targetItem) && (
           <Text style={styles.targetItemTag}>
-            🎯 Valable spécifiquement sur : {promotion.targetItem}
+            Valable spécifiquement sur : {promotion.targetItem}
           </Text>
         )}
       </View>
 
-      {/* ── BON / COUPON DÉTACHABLE AVEC CODE ── */}
+      {/* ── BON / COUPON DÉTACHABLE WIN FLASH ── */}
       <View style={[styles.couponBox, { backgroundColor: isDark ? '#1E293B' : '#FEF2F2', borderColor: isDark ? '#334155' : '#FECACA' }]}>
-        <View style={styles.couponLeft}>
-          <Text style={[styles.couponLabel, { color: isDark ? '#CBD5E1' : '#991B1B' }]}>
-            {language === 'ar' ? 'رمز القسيمة للتخفيض' : 'Code réduction à présenter :'}
-          </Text>
-          <Text style={[styles.couponCodeText, { color: isDark ? '#F87171' : '#DC2626' }]}>
-            {promoCode}
-          </Text>
-          <Text style={[styles.couponValidity, { color: isDark ? '#94A3B8' : '#B91C1C' }]}>
-            {promotion.validUntil ? `Valable jusqu'au ${promotion.validUntil}` : 'Valable dès maintenant sur place'}
-          </Text>
-        </View>
+        {claimResult ? (
+          <>
+            <View style={styles.couponLeft}>
+              <Text style={[styles.couponLabel, { color: isDark ? '#CBD5E1' : '#991B1B' }]}>
+                {language === 'ar' ? 'رمز التحقق الفريد:' : 'Code unique à présenter au partenaire :'}
+              </Text>
+              <Text style={[styles.couponCodeText, { color: isDark ? '#F87171' : '#DC2626' }]}>
+                {claimResult.code}
+              </Text>
+              <Text style={[styles.couponValidity, { color: isDark ? '#94A3B8' : '#B91C1C' }]}>
+                {claimResult.expiresAt
+                  ? `Valable jusqu'au ${new Date(claimResult.expiresAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+                  : 'Usage unique sur place'}
+              </Text>
+            </View>
 
-        <TouchableOpacity
-          style={[styles.copyBtn, { backgroundColor: copiedCode ? '#10B981' : '#EF4444' }]}
-          onPress={handleCopyCode}
-          activeOpacity={0.8}
-        >
-          <Ionicons
-            name={copiedCode ? 'checkmark' : 'copy-outline'}
-            size={16}
-            color="#FFFFFF"
-          />
-          <Text style={styles.copyBtnText}>
-            {copiedCode ? (language === 'ar' ? 'تم النسخ' : 'Copié !') : (language === 'ar' ? 'نسخ' : 'Copier')}
-          </Text>
-        </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.copyBtn, { backgroundColor: copiedCode ? '#10B981' : '#EF4444' }]}
+              onPress={handleCopyCode}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={copiedCode ? 'checkmark' : 'share-outline'}
+                size={16}
+                color="#FFFFFF"
+              />
+              <Text style={styles.copyBtnText}>
+                {copiedCode ? (language === 'ar' ? 'تم' : 'Prêt !') : (language === 'ar' ? 'مشاركة' : 'Partager')}
+              </Text>
+            </TouchableOpacity>
+          </>
+        ) : activePromotionId ? (
+          <View style={styles.claimBlock}>
+            <View style={styles.couponLeft}>
+              <Text style={[styles.couponLabel, { color: isDark ? '#CBD5E1' : '#991B1B' }]}>
+                {language === 'ar' ? 'احصل على رمز التخفيض الفريد' : 'Réclamez votre code unique'}
+              </Text>
+              <Text style={[styles.couponValidity, { color: isDark ? '#94A3B8' : '#B91C1C' }]}>
+                {typeof remainingQuantity === 'number'
+                  ? `${remainingQuantity} offre${remainingQuantity > 1 ? 's' : ''} restante${remainingQuantity > 1 ? 's' : ''}`
+                  : promotion.validUntil
+                    ? `Valable jusqu'au ${promotion.validUntil}`
+                    : 'Quantité limitée — usage unique'}
+              </Text>
+              {claimError ? (
+                <Text style={styles.claimErrorText}>{claimError}</Text>
+              ) : null}
+            </View>
+
+            {requiresAuth && onRequireAuth ? (
+              <TouchableOpacity
+                style={[styles.copyBtn, { backgroundColor: '#2563EB' }]}
+                onPress={() => {
+                  onClose();
+                  onRequireAuth();
+                }}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="log-in-outline" size={16} color="#FFFFFF" />
+                <Text style={styles.copyBtnText}>
+                  {language === 'ar' ? 'تسجيل الدخول' : 'Se connecter'}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[styles.copyBtn, { backgroundColor: claiming ? '#94A3B8' : '#EF4444' }]}
+                onPress={handleClaimOffer}
+                disabled={claiming}
+                activeOpacity={0.85}
+              >
+                <Ionicons name={claiming ? 'hourglass-outline' : 'ticket-outline'} size={16} color="#FFFFFF" />
+                <Text style={styles.copyBtnText}>
+                  {claiming
+                    ? (language === 'ar' ? 'جاري...' : 'En cours...')
+                    : (language === 'ar' ? 'احجز العرض' : 'Réclamer')}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : (
+          <View style={styles.couponLeft}>
+            <Text style={[styles.couponLabel, { color: isDark ? '#CBD5E1' : '#991B1B' }]}>
+              {language === 'ar' ? 'عرض متاح مباشرة بالمكان' : 'Offre disponible sur place'}
+            </Text>
+            <Text style={[styles.couponValidity, { color: isDark ? '#94A3B8' : '#B91C1C' }]}>
+              {promotion.validUntil
+                ? `Valable jusqu'au ${promotion.validUntil} — présentez cette fiche au partenaire.`
+                : 'Présentez cette offre directement au partenaire.'}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* ── SECTION ÉTABLISSEMENT / RESTAURANT HÔTE ── */}
@@ -202,14 +320,16 @@ export const PromoDetailModal: React.FC<PromoDetailModalProps> = ({
 
         {/* Carte miniature de l'établissement */}
         <View style={styles.hostCardContent}>
-          <Image
-            source={{
-              uri:
-                activity.image ||
-                'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=300&q=80',
-            }}
-            style={styles.hostImage}
-          />
+          {activity.image ? (
+            <Image
+              source={{ uri: activity.image }}
+              style={styles.hostImage}
+            />
+          ) : (
+            <View style={[styles.hostImage, styles.hostImageFallback]}>
+              <Ionicons name="restaurant" size={22} color="#64748B" />
+            </View>
+          )}
           <View style={styles.hostDetails}>
             <View style={styles.hostNameRow}>
               <Text
@@ -315,6 +435,29 @@ const styles = StyleSheet.create({
   heroImage: {
     width: '100%',
     height: '100%',
+  },
+  heroFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1E293B',
+  },
+  claimBlock: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  claimErrorText: {
+    color: '#DC2626',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  hostImageFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E2E8F0',
   },
   heroGradient: {
     position: 'absolute',

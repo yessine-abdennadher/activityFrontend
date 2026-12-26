@@ -16,6 +16,7 @@ import { usePreferences } from '../context/AppPreferencesContext';
 import { useTranslation } from '../hooks/useTranslation';
 import { ExploreActivityCard } from '../components/ExploreActivityCard';
 import { ExploreActivityCardSkeleton } from '../components/ExploreActivityCardSkeleton';
+import { WinPlanModal } from '../components/planning/WinPlanModal';
 import type { RecommendationFilters } from './RecommendationFlowScreen';
 import { getRecommendations, localizeActivity } from '../services/activityService';
 import { WIN_COLORS } from '../theme/colors';
@@ -46,18 +47,31 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
   const [sortBy, setSortBy] = useState<'rating' | 'price' | 'distance'>('rating');
   const [results, setResults] = useState<Activity[]>(activities);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [winPlanVisible, setWinPlanVisible] = useState(false);
 
   useEffect(() => {
     let active = true;
     setIsLoading(true);
+    setErrorMsg(null);
 
-    getRecommendations(filters, sortBy)
+    getRecommendations(filters, sortBy, language)
       .then((recommendedActivities) => {
         if (!active) return;
         setResults(recommendedActivities.map((a) => localizeActivity(a, language as any)));
       })
       .catch((error) => {
+        if (!active) return;
         console.warn('[RecommendationResultsScreen] Erreur backend recommendations:', error);
+        setResults([]);
+        setErrorMsg(
+          language === 'ar'
+            ? 'تعذر تحميل الاقتراحات. تحقق من الاتصال وأعد المحاولة.'
+            : language === 'en'
+              ? 'Unable to load recommendations. Check your connection and retry.'
+              : 'Impossible de charger les recommandations. Vérifiez votre connexion et réessayez.'
+        );
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -66,7 +80,7 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
     return () => {
       active = false;
     };
-  }, [filters, sortBy, language]);
+  }, [filters, sortBy, language, reloadTick]);
 
   // Filtres actifs formatés proprement avec icône vectorielle
   const formattedFilterChips = useMemo(() => {
@@ -245,7 +259,38 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
           >
             {headerSubtitleText}
           </Text>
+
+          <TouchableOpacity
+            style={{
+              marginTop: 12,
+              alignSelf: isRTL ? 'flex-end' : 'flex-start',
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+              alignItems: 'center',
+              gap: 6,
+              backgroundColor: '#2563EB',
+              paddingHorizontal: 14,
+              paddingVertical: 9,
+              borderRadius: 12,
+            }}
+            onPress={() => setWinPlanVisible(true)}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="map-outline" size={16} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
+              {language === 'ar' ? 'إنشاء برنامج كامل (WIN PLAN)' : 'Créer un programme (WIN PLAN)'}
+            </Text>
+          </TouchableOpacity>
         </View>
+
+        <WinPlanModal
+          visible={winPlanVisible}
+          defaultCity={filters.cityId || results[0]?.city || ''}
+          defaultGroupSize={filters.groupSize || 2}
+          preferences={filters.category ? [filters.category] : []}
+          theme={theme}
+          isDark={isDark}
+          onClose={() => setWinPlanVisible(false)}
+        />
 
         {/* Active Filter Chips Scrollable */}
         {formattedFilterChips.length > 0 && (
@@ -328,44 +373,125 @@ export const RecommendationResultsScreen: React.FC<RecommendationResultsScreenPr
           })}
         </View>
 
-        {/* Results List or Skeletons / Empty State */}
+        {/* Results List or Skeletons / Error / Empty State */}
         {isLoading ? (
           <View style={styles.list}>
             <ExploreActivityCardSkeleton />
             <ExploreActivityCardSkeleton />
             <ExploreActivityCardSkeleton />
           </View>
+        ) : errorMsg ? (
+          <View
+            style={[
+              styles.emptyCard,
+              premiumShadow,
+              {
+                backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+                borderColor: isDark ? WIN_COLORS.darkBorder : WIN_COLORS.slate200,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.emptyIconWrap,
+                { backgroundColor: isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2' },
+              ]}
+            >
+              <Ionicons name="cloud-offline-outline" size={38} color="#EF4444" />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.textMain }]}>
+              {language === 'ar' ? 'خطأ في الاتصال' : language === 'en' ? 'Connection error' : 'Erreur de chargement'}
+            </Text>
+            <Text style={[styles.emptyHint, { color: theme.textMuted }]}>{errorMsg}</Text>
+            <TouchableOpacity
+              style={[
+                styles.modifyFiltersBtn,
+                { backgroundColor: theme.primary, flexDirection: isRTL ? 'row-reverse' : 'row' },
+              ]}
+              onPress={() => setReloadTick((n) => n + 1)}
+            >
+              <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', marginLeft: isRTL ? 0 : 6, marginRight: isRTL ? 6 : 0 }}>
+                {language === 'ar' ? 'إعادة المحاولة' : language === 'en' ? 'Retry' : 'Réessayer'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         ) : results.length > 0 ? (
           <View style={styles.list}>
             {results.map((activity, idx) => (
               <View key={activity.id} style={styles.cardWrapper}>
-                {idx === 0 && (
-                  <View
-                    style={[
-                      styles.topPickBanner,
-                      {
-                        backgroundColor: isDark ? 'rgba(56, 189, 248, 0.12)' : '#EFF6FF',
-                        borderColor: isDark ? 'rgba(56, 189, 248, 0.28)' : '#BFDBFE',
-                        flexDirection: isRTL ? 'row-reverse' : 'row',
-                      },
-                    ]}
-                  >
-                    <Ionicons name="sparkles" size={13} color={theme.primary} />
-                    <Text style={[styles.topPickText, { color: theme.primary }]}>
-                      {language === 'ar'
-                        ? 'أفضل اختيار مخصص'
-                        : language === 'en'
-                        ? 'Top Personalized Pick'
-                        : 'Meilleur match personnalisé'}
-                    </Text>
-                  </View>
-                )}
+                <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                  {(idx === 0 || typeof activity.matchScore === 'number') && (
+                    <View
+                      style={[
+                        styles.topPickBanner,
+                        {
+                          backgroundColor: isDark ? 'rgba(56, 189, 248, 0.12)' : '#EFF6FF',
+                          borderColor: isDark ? 'rgba(56, 189, 248, 0.28)' : '#BFDBFE',
+                          flexDirection: isRTL ? 'row-reverse' : 'row',
+                          marginBottom: 0,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="sparkles" size={13} color={theme.primary} />
+                      <Text style={[styles.topPickText, { color: theme.primary }]}>
+                        {typeof activity.matchScore === 'number'
+                          ? `${language === 'ar' ? 'متوافق' : language === 'en' ? 'Match' : 'Compatible'} ${activity.matchScore}%`
+                          : language === 'ar'
+                            ? 'أفضل اختيار مخصص'
+                            : language === 'en'
+                              ? 'Top Personalized Pick'
+                              : 'Meilleur match personnalisé'}
+                      </Text>
+                    </View>
+                  )}
+                  {activity.isSponsored && (
+                    <View
+                      style={[
+                        styles.topPickBanner,
+                        {
+                          backgroundColor: isDark ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
+                          borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+                          flexDirection: isRTL ? 'row-reverse' : 'row',
+                          marginBottom: 0,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="megaphone-outline" size={12} color="#D97706" />
+                      <Text style={[styles.topPickText, { color: '#D97706' }]}>
+                        {language === 'ar' ? 'ممول' : language === 'en' ? 'Sponsored' : 'Sponsorisé'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <ExploreActivityCard
                   activity={activity}
                   isFavorite={favorites.includes(activity.id)}
                   onToggleFavorite={() => onToggleFavorite(activity.id)}
                   onPress={() => onSelectActivity(activity)}
                 />
+                {((activity.reasons && activity.reasons.length > 0) || (activity.warnings && activity.warnings.length > 0)) && (
+                  <View style={{ paddingHorizontal: 10, paddingTop: 6, gap: 4 }}>
+                    {(activity.reasons || []).slice(0, 3).map((reason, rIdx) => (
+                      <View
+                        key={`reason-${rIdx}`}
+                        style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 }}
+                      >
+                        <Ionicons name="checkmark-circle-outline" size={13} color="#10B981" />
+                        <Text style={{ fontSize: 12, color: theme.textMuted }}>{reason}</Text>
+                      </View>
+                    ))}
+                    {(activity.warnings || []).slice(0, 1).map((warning, wIdx) => (
+                      <View
+                        key={`warning-${wIdx}`}
+                        style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 }}
+                      >
+                        <Ionicons name="alert-circle-outline" size={13} color="#F59E0B" />
+                        <Text style={{ fontSize: 12, color: '#D97706' }}>{warning}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
             ))}
           </View>

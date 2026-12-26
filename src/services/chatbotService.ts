@@ -7,6 +7,7 @@
  */
 
 import { getApiBaseUrl, getFallbackApiUrls, setApiBaseUrl } from './apiConfig';
+import { isTimeoutError } from './apiClient';
 import { Storage, STORAGE_KEYS } from './storage';
 import { fetchWithSessionRefresh, getAuthToken } from './authService';
 
@@ -93,7 +94,7 @@ async function apiChatFetch(
     const response = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
     return response;
   } catch (err: any) {
-    if (err?.name === 'AbortError') {
+    if (isTimeoutError(err)) {
       throw err;
     }
     const fallbacks = getFallbackApiUrls();

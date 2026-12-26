@@ -15,6 +15,7 @@ import type { Activity, ActivityPromotion } from '../../types';
 export interface PromoBannerCardProps {
   activity: Activity;
   promotion: ActivityPromotion;
+  remainingQuantity?: number | null;
   onPress: (activity: Activity) => void;
   width?: number;
 }
@@ -33,6 +34,7 @@ export const DEFAULT_PROMO_BANNER_WIDTH = Math.min(SCREEN_WIDTH - 44, 350);
 export const PromoBannerCard: React.FC<PromoBannerCardProps> = ({
   activity,
   promotion,
+  remainingQuantity,
   onPress,
   width = DEFAULT_PROMO_BANNER_WIDTH,
 }) => {
@@ -40,11 +42,9 @@ export const PromoBannerCard: React.FC<PromoBannerCardProps> = ({
 
   const localizedPlaceName = getActivityLocalizedText(activity, 'name', language as any);
 
-  const imageUri =
-    activity.image ||
-    'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80';
+  const imageUri = activity.image || null;
 
-  const discountVal = promotion.discountPercent || 40;
+  const discountVal = promotion.discountPercent || 0;
 
   // Libellé de l'offre
   const offerTitle =
@@ -62,11 +62,13 @@ export const PromoBannerCard: React.FC<PromoBannerCardProps> = ({
       accessibilityLabel={`Promotion ${discountVal}% chez ${localizedPlaceName}`}
     >
       {/* ── 1. IMAGE COUVRANT 100% DE LA CARTE ── */}
-      <Image
-        source={{ uri: imageUri }}
-        style={StyleSheet.absoluteFill}
-        resizeMode="cover"
-      />
+      {imageUri ? (
+        <Image
+          source={{ uri: imageUri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
+      ) : null}
 
       {/* ── 2. DÉGRADÉ DE NOIR (DE GAUCHE VERS DROITE) ── */}
       <LinearGradient
@@ -93,10 +95,12 @@ export const PromoBannerCard: React.FC<PromoBannerCardProps> = ({
       <View style={styles.contentContainer}>
         {/* Côté Gauche : Textes & Remise choc */}
         <View style={styles.leftContent}>
-          {/* Pillule "Limited time!" */}
+          {/* Pillule "Limited time!" / Stock restant */}
           <View style={styles.limitedPill}>
             <Text style={styles.limitedPillText}>
-              {t('limitedTimePill')}
+              {typeof remainingQuantity === 'number'
+                ? `${remainingQuantity} restante${remainingQuantity > 1 ? 's' : ''}`
+                : t('limitedTimePill')}
             </Text>
           </View>
 
@@ -120,7 +124,8 @@ export const PromoBannerCard: React.FC<PromoBannerCardProps> = ({
 
           {/* Nom du restaurant et période de validité */}
           <Text style={styles.placeSubtitle} numberOfLines={1}>
-            {localizedPlaceName} {promotion.validUntil ? `· ${promotion.validUntil}` : `· ${activity.city || 'Sfax'}`}
+            {localizedPlaceName}
+            {promotion.validUntil ? ` · ${promotion.validUntil}` : activity.city ? ` · ${activity.city}` : ''}
           </Text>
         </View>
 

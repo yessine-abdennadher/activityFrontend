@@ -61,7 +61,10 @@ test('G3 - chatbotService: Idempotency-Key, recréation sur 404, AbortError imm�
       err.name = 'AbortError';
       throw err;
     };
-    await assert.rejects(() => chatbotService.sendMessage('Test timeout', { lang: 'fr' }), /Aborted/);
+    await assert.rejects(
+      () => chatbotService.sendMessage('Test timeout', { lang: 'fr' }),
+      (err) => err?.code === 'TIMEOUT' || /expiré|Aborted/.test(String(err?.message || ''))
+    );
     assert.equal(fetchCountOnAbort, 1);
   } finally {
     globalThis.fetch = origFetch;

@@ -5,6 +5,7 @@
  */
 
 import { getApiBaseUrl } from './apiConfig';
+import { fetchWithTimeout } from './apiClient';
 import { fetchWithSessionRefresh, getAuthToken } from './authService';
 
 export interface UploadResult {
@@ -73,10 +74,10 @@ export async function uploadImage(
           }
 
           // Envoi direct au CDN Cloudinary : le serveur Node.js ne consomme aucun octet de RAM
-          const cdnRes = await fetch(signData.uploadUrl, {
+          const cdnRes = await fetchWithTimeout(signData.uploadUrl, {
             method: 'POST',
             body: directForm,
-          });
+          }, 20_000);
 
           if (cdnRes.ok) {
             const cdnData = await cdnRes.json();

@@ -6,9 +6,13 @@ import { useTranslation } from '../hooks/useTranslation';
 
 // ─── Typed filters ────────────────────────────────────────────────────────────
 export interface RecommendationFilters {
+  cityId?: string;
+  location?: { latitude: number; longitude: number };
   group?: 'Solo' | 'Couple' | 'Amis' | 'Famille';
+  groupSize?: number;
   budget?: string;
   budgetMax?: number; // DT
+  budgetType?: 'total' | 'per_person';
   duration?: string;
   durationMin?: number; // min
   durationMax?: number; // min
@@ -16,6 +20,7 @@ export interface RecommendationFilters {
   mood?: string;
   distance?: string;
   distanceMax?: number; // km
+  openNow?: boolean;
   situation?: 'hot' | 'rain' | 'powercut' | 'open_now' | 'surprise_me';
 }
 

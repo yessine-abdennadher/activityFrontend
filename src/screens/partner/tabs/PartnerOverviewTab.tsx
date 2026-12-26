@@ -14,6 +14,8 @@ import type { PartnerActivityItem, PartnerTier } from '../../../types';
 import { PartnerQuickActions } from '../../../components/partner/PartnerQuickActions';
 import { PartnerOnboardingProgress } from '../../../components/partner/PartnerOnboardingProgress';
 import { PartnerTierStatusCard } from '../../../components/partner/PartnerTierStatusCard';
+import { PartnerLiveControlCard } from '../../../components/partner/PartnerLiveControlCard';
+import { PartnerPromoRedeemModal } from '../../../components/partner/PartnerPromoRedeemModal';
 import { getPartnerTierTheme, getPremiumCardShadow } from '../../../utils/partnerTierTheme';
 import { WIN_COLORS } from '../../../theme/colors';
 
@@ -61,6 +63,7 @@ export const PartnerOverviewTab: React.FC<PartnerOverviewTabProps> = ({
   const imgUri = activity?.imageUrl || activity?.image;
   const isOnline = Boolean(activity?.isApproved);
   const tierTheme = getPartnerTierTheme(effectiveTier, isDark);
+  const [redeemModalVisible, setRedeemModalVisible] = React.useState(false);
 
   return (
     <ScrollView
@@ -93,6 +96,60 @@ export const PartnerOverviewTab: React.FC<PartnerOverviewTabProps> = ({
         onPromoPress={onPromoPress}
         onEventPress={onEventPress}
         onSharePress={onSharePress}
+      />
+
+      {/* 2a. WIN LIVE — Contrôle temps réel & score de fiabilité (< 10 s) */}
+      {activity?.id ? (
+        <View style={{ marginBottom: 14, gap: 10 }}>
+          <PartnerLiveControlCard
+            activityId={activity.id}
+            activityName={activity.name || 'Mon établissement'}
+            theme={theme}
+            isDark={isDark}
+            onCreateFlashPromo={onPromoPress}
+          />
+          {isProPartner ? (
+            <TouchableOpacity
+              style={[
+                styles.pushCampaignBanner,
+                {
+                  backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+                  borderColor: theme.cardBorder,
+                  marginBottom: 0,
+                },
+                getPremiumCardShadow(isDark),
+              ]}
+              onPress={() => setRedeemModalVisible(true)}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.pushBannerIconBox, { backgroundColor: '#10B981' }]}>
+                <Ionicons name="qr-code-outline" size={18} color={WIN_COLORS.white} />
+              </View>
+              <View style={styles.pushBannerContent}>
+                <Text
+                  style={[
+                    styles.pushBannerTitle,
+                    { color: isDark ? WIN_COLORS.white : WIN_COLORS.slate900 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Valider un code WIN FLASH
+                </Text>
+                <Text style={{ fontSize: 12, color: theme.textMuted }} numberOfLines={1}>
+                  Scanner un QR Code ou saisir WIN-XXXXXX
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
+      <PartnerPromoRedeemModal
+        visible={redeemModalVisible}
+        onClose={() => setRedeemModalVisible(false)}
+        theme={theme}
+        isDark={isDark}
       />
 
       {/* 2b. Bannière Campagne Push Ciblée (2/mois Pro, 10/mois Premium) */}

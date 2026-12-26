@@ -432,5 +432,19 @@
   "chatbotConfirmClearMsg": "هل أنت متأكد من حذف جميع المحادثات المسجلة؟",
   "chatbotActiveChat": "الحالية",
   "chatbotDeleteDiscussion": "حذف",
-  "chatbotConfirmDeleteMsg": "حذف هذه المحادثة؟"
+  "chatbotConfirmDeleteMsg": "حذف هذه المحادثة؟",
+  "winLiveReliability": "WIN LIVE · الموثوقية",
+  "winLiveReportBtn": "إبلاغ",
+  "winLiveOpenConfirmed": "مفتوح (مؤكد)",
+  "winLiveClosedConfirmed": "مغلق (مؤكد)",
+  "winLiveAvailable": "أماكن متاحة",
+  "winLiveBusy": "مزدحم نسبياً",
+  "winLiveFull": "ممتلئ",
+  "winLivePowerOn": "الكهرباء متوفرة",
+  "winLivePowerOff": "انقطاع كهرباء",
+  "winLiveAcOn": "التكييف شغال",
+  "winLiveAcOff": "التكييف متوقف",
+  "winLiveUnconfirmed": "لم يتم تأكيد الحالة مؤخراً",
+  "winLiveLastConfirmed": "آخر تأكيد",
+  "winLiveCommunityAlerts": "تنبيه(ات) من الزوار بانتظار تأكيد الشريك"
 }

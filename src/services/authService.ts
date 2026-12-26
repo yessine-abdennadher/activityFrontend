@@ -1,4 +1,5 @@
 import { getApiBaseUrl, getFallbackApiUrls, setApiBaseUrl } from './apiConfig';
+import { fetchWithTimeout } from './apiClient';
 import { Platform } from 'react-native';
 import { USER_PERMISSIONS } from '../types';
 import type { AuthUser, UserPermission, UserRole, UserType, PartnerTier } from '../types';
@@ -127,34 +128,11 @@ async function persistSession(token: string | null, refresh: string | null, user
   await Storage.setJson(STORAGE_KEYS.CURRENT_USER, user);
 }
 
-/**
- * Fetch avec timeout strict pour éviter les blocages infinis
- */
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 6000): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const res = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
-    return res;
-  } catch (err: any) {
-    if (err.name === 'AbortError') {
-      throw new Error(`Délai d'attente dépassé (6s). Le serveur sur ${url} ne répond pas.`);
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export async function fetchWithSessionRefresh(url: string, options: RequestInit = {}): Promise<Response> {
   const send = (token: string | null) => {
     const headers = new Headers(options.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    return fetch(url, { ...options, headers });
+    return fetchWithTimeout(url, { ...options, headers }, 10_000);
   };
 
   let response = await send(accessToken);
@@ -392,11 +370,11 @@ export async function refreshAccessToken(): Promise<string | null> {
   refreshInFlight = (async () => {
     try {
       const baseUrl = getApiBaseUrl();
-      const response = await fetch(`${baseUrl}/auth/refresh`, {
+      const response = await fetchWithTimeout(`${baseUrl}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
-      });
+      }, 8000);
 
       const payload = await response.json();
       if (!response.ok || !payload.accessToken || !payload.refreshToken) {
@@ -428,11 +406,11 @@ export async function logout(): Promise<void> {
   if (refreshToken) {
     try {
       const baseUrl = getApiBaseUrl();
-      await fetch(`${baseUrl}/auth/logout`, {
+      await fetchWithTimeout(`${baseUrl}/auth/logout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
-      });
+      }, 5000);
     } catch {
       // Ignorer silencieusement les erreurs de réseau lors de la déconnexion
     }

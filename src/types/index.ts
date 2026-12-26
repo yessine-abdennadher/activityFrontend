@@ -91,6 +91,12 @@ export interface Activity {
   sportsBroadcast?: boolean;
   liveMusic?: boolean;
   sportTypes?: string[];
+  matchScore?: number;
+  estimatedTotalPrice?: number | null;
+  estimatedDuration?: number | null;
+  reasons?: string[];
+  warnings?: string[];
+  isSponsored?: boolean;
 }
 
 export interface LoyaltyProgramConfig {

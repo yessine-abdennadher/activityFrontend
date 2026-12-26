@@ -432,5 +432,19 @@
   "chatbotConfirmClearMsg": "Are you sure you want to delete all saved conversations?",
   "chatbotActiveChat": "Active",
   "chatbotDeleteDiscussion": "Delete",
-  "chatbotConfirmDeleteMsg": "Delete this discussion?"
+  "chatbotConfirmDeleteMsg": "Delete this discussion?",
+  "winLiveReliability": "WIN LIVE · Reliability",
+  "winLiveReportBtn": "Report",
+  "winLiveOpenConfirmed": "Open (confirmed)",
+  "winLiveClosedConfirmed": "Closed (confirmed)",
+  "winLiveAvailable": "Seats available",
+  "winLiveBusy": "Moderately busy",
+  "winLiveFull": "Full",
+  "winLivePowerOn": "Power ON",
+  "winLivePowerOff": "Power outage",
+  "winLiveAcOn": "AC ON",
+  "winLiveAcOff": "AC OFF",
+  "winLiveUnconfirmed": "Live status not recently confirmed",
+  "winLiveLastConfirmed": "Confirmed at",
+  "winLiveCommunityAlerts": "community alert(s) awaiting partner confirmation"
 }
