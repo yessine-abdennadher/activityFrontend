@@ -70,7 +70,7 @@ export const PerformanceKpiGrid: React.FC<PerformanceKpiGridProps> = ({
         </View>
         <Text style={[styles.kpiNumber, { color: theme.textMain }]}>{activeLoyaltyCount}</Text>
         <Text style={[styles.kpiLabel, { color: theme.textMain }]}>Cartes Fidélité</Text>
-        <Text style={[styles.kpiSub, { color: theme.textMuted }]}>Actives sur Hamla</Text>
+        <Text style={[styles.kpiSub, { color: theme.textMuted }]}>Actives sur WIN</Text>
       </View>
     </View>
   );

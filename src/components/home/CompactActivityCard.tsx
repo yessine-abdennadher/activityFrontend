@@ -52,13 +52,10 @@ export const CompactActivityCard: React.FC<CompactActivityCardProps> = ({
     if (activity.priceTag) {
       return activity.priceTag;
     }
-    return language === 'ar' ? 'مجاني' : 'Gratuit';
+    return language === 'ar' ? 'السعر غير محدد' : language === 'en' ? 'Price TBD' : 'Prix inconnu';
   };
 
-  const imageUri =
-    activity.imageUrl ||
-    activity.image ||
-    'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80';
+  const imageUri = activity.imageUrl || activity.image || null;
 
   return (
     <TouchableOpacity
@@ -74,11 +71,17 @@ export const CompactActivityCard: React.FC<CompactActivityCardProps> = ({
       accessibilityLabel={`${localizedName}, ${formatPrice()}`}
     >
       {/* 100% Full-bleed background image */}
-      <Image
-        source={{ uri: imageUri }}
-        style={StyleSheet.absoluteFill}
-        resizeMode="cover"
-      />
+      {imageUri ? (
+        <Image
+          source={{ uri: imageUri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1E293B', alignItems: 'center', justifyContent: 'center' }]}>
+          <Ionicons name="image-outline" size={32} color="#64748B" />
+        </View>
+      )}
 
       {/* ── DÉGRADÉ DE NOIR PROGRESSIF (HAUT TRANSPARENT, BAS NOIR) ── */}
       <LinearGradient

@@ -410,7 +410,7 @@ export default function ActivityDetailsScreen({
             </View>
             <View style={styles.previewTextCol}>
               <Text style={styles.previewTitle}>Mode Aperçu Partenaire</Text>
-              <Text style={styles.previewSubtitle}>Vue réelle visiteur sur Hamla</Text>
+              <Text style={styles.previewSubtitle}>Vue réelle visiteur sur WIN</Text>
             </View>
           </View>
           <TouchableOpacity

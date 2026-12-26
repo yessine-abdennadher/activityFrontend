@@ -29,7 +29,7 @@ export const EventLivePreviewCard: React.FC<EventLivePreviewCardProps> = ({
   return (
     <View style={styles.previewBox}>
       <Text style={[styles.previewHeading, { color: theme.textMuted }]}>
-        Aperçu de votre annonce sur Hamla :
+        Aperçu de votre annonce sur WIN :
       </Text>
       <View
         style={[

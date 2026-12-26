@@ -75,7 +75,7 @@ export const PartnerMenuModal: React.FC<PartnerMenuModalProps> = ({
 
   if (!activity) return null;
 
-  // Lien officiel Hamla pour le menu digital
+  // Lien officiel WIN pour le menu digital
   const hamlaMenuUrl = `https://hamla.tn/m/${activity._id}`;
   // QR code officiel haute résolution
   const qrCodeImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(
@@ -205,7 +205,7 @@ export const PartnerMenuModal: React.FC<PartnerMenuModalProps> = ({
     try {
       setSaving(true);
       await onSaveMenu(activity._id, menuImageUrl.trim() || undefined, hamlaMenuUrl, sections);
-      Alert.alert('Succès', 'Votre menu Hamla a été enregistré et mis en ligne avec succès.');
+      Alert.alert('Succès', 'Votre menu WIN a été enregistré et mis en ligne avec succès.');
       onClose();
     } catch (err: any) {
       Alert.alert('Erreur', err.message || 'Impossible d’enregistrer le menu.');
@@ -218,7 +218,7 @@ export const PartnerMenuModal: React.FC<PartnerMenuModalProps> = ({
     try {
       await Share.share({
         title: `Menu de ${activity.name}`,
-        message: `Consultez la carte & menu de ${activity.name} sur Hamla : ${hamlaMenuUrl}`,
+        message: `Consultez la carte & menu de ${activity.name} sur WIN : ${hamlaMenuUrl}`,
         url: hamlaMenuUrl,
       });
     } catch (err: any) {
@@ -583,7 +583,7 @@ export const PartnerMenuModal: React.FC<PartnerMenuModalProps> = ({
               <View style={styles.qrHeader}>
                 <View style={styles.qrLogoBadge}>
                   <Ionicons name="flash" size={14} color="#FFFFFF" />
-                  <Text style={styles.qrLogoText}>Hamla</Text>
+                  <Text style={styles.qrLogoText}>WIN</Text>
                 </View>
                 <Text style={styles.qrScanTitle}>Scannez pour voir la carte</Text>
                 <Text style={styles.qrRestoName} numberOfLines={1}>

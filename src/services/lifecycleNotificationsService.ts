@@ -29,9 +29,9 @@ interface LocalizedMessage {
 const LIFECYCLE_MESSAGES: Record<LifecycleReminderType, LocalizedMessage> = {
   partner_inactivity_7d: {
     title: {
-      fr: 'Vos clients vous cherchent sur Hamla !',
+      fr: 'Vos clients vous cherchent sur WIN !',
       ar: 'حرفاؤك يبحثون عنك في هملة !',
-      en: 'Your customers are looking for you on Hamla!',
+      en: 'Your customers are looking for you on WIN!',
     },
     body: {
       fr: 'Mettez à jour vos événements ou lancez une promo pour booster vos visites et rester en tête d\'affiche.',
@@ -41,9 +41,9 @@ const LIFECYCLE_MESSAGES: Record<LifecycleReminderType, LocalizedMessage> = {
   },
   partner_sub_expiry_3d: {
     title: {
-      fr: 'Votre abonnement Hamla expire dans 3 jours',
+      fr: 'Votre abonnement WIN expire dans 3 jours',
       ar: 'ينتهي اشتراك هملة الخاص بك خلال 3 أيام',
-      en: 'Your Hamla subscription expires in 3 days',
+      en: 'Your WIN subscription expires in 3 days',
     },
     body: {
       fr: 'Renouvelez votre formule Pro ou Premium pour conserver vos diffusions push prioritaires et votre badge vérifié.',
@@ -70,9 +70,9 @@ const LIFECYCLE_MESSAGES: Record<LifecycleReminderType, LocalizedMessage> = {
       en: 'Planning a great outing in Tunisia?',
     },
     body: {
-      fr: 'Découvrez les soirées live, restaurants tendance et bons plans du moment sélectionnés pour vous sur Hamla !',
+      fr: 'Découvrez les soirées live, restaurants tendance et bons plans du moment sélectionnés pour vous sur WIN !',
       ar: 'اكتشف أفضل السهرات والمطاعم والعروض الترويجية الحصرية على هملة !',
-      en: 'Discover live events, trending restaurants, and exclusive deals handpicked for you on Hamla!',
+      en: 'Discover live events, trending restaurants, and exclusive deals handpicked for you on WIN!',
     },
   },
 };

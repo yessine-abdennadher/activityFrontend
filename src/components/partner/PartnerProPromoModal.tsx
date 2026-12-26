@@ -506,7 +506,7 @@ export const PartnerProPromoModal: React.FC<PartnerProPromoModalProps> = ({
       {/* ── 8. APERÇU EN DIRECT (LIVE PREVIEW) ── */}
       <View style={styles.previewContainer}>
         <Text style={[styles.previewSectionTitle, { color: theme.textMuted }]}>
-          Aperçu du coupon sur la fiche Hamla :
+          Aperçu du coupon sur la fiche WIN :
         </Text>
         <View
           style={[

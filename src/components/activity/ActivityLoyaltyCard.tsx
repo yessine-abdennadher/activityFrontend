@@ -89,7 +89,7 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
     if (!isLoggedIn) {
       Alert.alert(
         'Connexion requise',
-        'Connectez-vous à votre compte Hamla pour obtenir votre Carte Privilège et cumuler des tampons.'
+        'Connectez-vous à votre compte WIN pour obtenir votre Carte Privilège et cumuler des tampons.'
       );
       return;
     }
@@ -166,7 +166,7 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
                   { color: isDark ? '#F5F3FF' : '#1E1B4B' },
                 ]}
               >
-                {rewardReady ? 'Cadeau débloqué !' : 'Carte Fidélité Hamla'}
+                {rewardReady ? 'Cadeau débloqué !' : 'Carte Fidélité WIN'}
               </Text>
               <View
                 style={[
@@ -262,7 +262,7 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
           setPassModalVisible(false);
           loadStatus();
         }}
-        title={rewardReady ? 'Réclamer votre Récompense' : 'Mon Pass Fidélité Hamla'}
+        title={rewardReady ? 'Réclamer votre Récompense' : 'Mon Pass Fidélité WIN'}
         subtitle={`Montrez cet écran au caissier de ${activityName} pour valider`}
         height="76%"
         theme={theme}

@@ -385,7 +385,7 @@ export const PartnerLoyaltyModal: React.FC<PartnerLoyaltyModalProps> = ({
                 Activer la Carte de Fidélité
               </Text>
               <Text style={[styles.switchSub, { color: theme.textMuted }]}>
-                Affiche votre carte VIP Privilège aux visiteurs sur Hamla
+                Affiche votre carte VIP Privilège aux visiteurs sur WIN
               </Text>
             </View>
             <Switch

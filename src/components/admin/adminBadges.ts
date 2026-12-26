@@ -14,7 +14,7 @@ export interface BadgeStyleConfig {
 
 /**
  * Styles chromatiques officiels pour les rôles d'utilisateurs
- * Respecte l'architecture Tfarhida (Admin = Indigo royal, Partenaire = Cyan pro, Utilisateur = Slate neutre)
+ * Respecte l'architecture WIN (Admin = Indigo royal, Partenaire = Cyan pro, Utilisateur = Slate neutre)
  */
 export function getUserRoleBadge(role: UserRole | string, isDark: boolean): BadgeStyleConfig {
   switch (role) {

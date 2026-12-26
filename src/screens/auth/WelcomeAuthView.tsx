@@ -25,8 +25,8 @@ export const WelcomeAuthView: React.FC<WelcomeAuthViewProps> = ({
     language === 'ar'
       ? 'مرحباً بك في تفرهيدة'
       : language === 'en'
-        ? 'Welcome to Tfarhida'
-        : 'Bienvenue sur Tfarhida';
+        ? 'Welcome to WIN'
+        : 'Bienvenue sur WIN';
 
   const subtitleText =
     language === 'ar'

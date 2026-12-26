@@ -16,10 +16,10 @@ export function formatOutingPlanShareText(steps: OutingPlanStep[], language = 'f
   const langKey = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
   const header =
     langKey === 'ar'
-      ? 'برنامج خرجتي على Tfarhida :'
+      ? 'برنامج خرجتي على WIN :'
       : langKey === 'en'
-      ? 'My Tfarhida Outing Plan:'
-      : 'Mon programme de sortie sur Tfarhida :';
+      ? 'My WIN Outing Plan:'
+      : 'Mon programme de sortie sur WIN :';
 
   let totalPrice = 0;
   const lines = steps.map((step, idx) => {

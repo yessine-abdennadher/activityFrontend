@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../../theme/theme';
@@ -46,7 +46,7 @@ export const AdminDashboardHeader: React.FC<AdminDashboardHeaderProps> = ({
           </View>
         </View>
         <Text style={[styles.headerSubtitle, { color: theme.textMuted, textAlign: isRTL ? 'right' : 'left' }]} numberOfLines={1}>
-          {administratorName || administratorLabel} Â· Hamla
+          {administratorName || administratorLabel} Â· WIN
         </Text>
       </View>
     </View>

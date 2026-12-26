@@ -154,7 +154,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </Text>
           </TouchableOpacity>
 
-          <Text style={styles.profileName}>{currentUser?.name || 'Membre Tfarhida'}</Text>
+          <Text style={styles.profileName}>{currentUser?.name || 'Membre WIN'}</Text>
           <Text style={styles.profileEmail}>{currentUser?.email || ''}</Text>
 
           <View style={[styles.roleBadge, { backgroundColor: roleColor }]}>
@@ -579,7 +579,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </TouchableOpacity>
 
           <Text style={{ color: theme.textMuted, textAlign: 'center', fontSize: 12, marginTop: 8 }}>
-            Tfarhida · Version 1.0
+            WIN · Version 1.0
           </Text>
         </View>
       </View>

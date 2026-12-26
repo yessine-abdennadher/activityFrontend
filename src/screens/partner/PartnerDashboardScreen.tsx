@@ -78,7 +78,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
     approved: 0,
     pending: 0,
     totalReviews: 0,
-    averageRating: 5.0,
+    averageRating: 0,
   });
   const [activities, setActivities] = useState<PartnerActivityItem[]>([]);
 
@@ -726,7 +726,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = ({
           }}
           onSharePress={() => {
             if (mainActivity) {
-              Alert.alert('Lien Partenaire', 'Partagez votre fiche Hamla : https://hamla.tn/activite/' + mainActivity._id);
+              Alert.alert('Lien Partenaire', 'Partagez votre fiche WIN : https://hamla.tn/activite/' + mainActivity._id);
             }
           }}
           onPushPress={() => setPushModalVisible(true)}

@@ -12,7 +12,7 @@ if (__DEV__) {
   }
 
   Reactotron.configure({
-    name: 'Hamla Mobile',
+    name: 'WIN Mobile',
     host: host || 'localhost',
   })
     .useReactNative({

@@ -1,5 +1,5 @@
 /**
- * ✍️ Typography Tokens & Fonts — Tfarhida (تفرهيدة) & WIN
+ * ✍️ Typography Tokens & Fonts — WIN (تفرهيدة) & WIN
  * Harmonisation 100% avec le Web (Outfit, Inter, Noto Kufi Arabic)
  */
 

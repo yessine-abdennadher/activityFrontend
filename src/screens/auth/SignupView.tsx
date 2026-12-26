@@ -95,8 +95,8 @@ export const SignupView: React.FC<SignupViewProps> = ({
             {language === 'ar'
               ? 'انضم إلى تفرهيدة لاكتشاف ومشاركة أفضل التجارب في تونس.'
               : language === 'en'
-                ? 'Join Tfarhida to discover and share the best experiences in Tunisia.'
-                : 'Rejoignez Tfarhida pour vivre et partager les meilleures expériences en Tunisie.'}
+                ? 'Join WIN to discover and share the best experiences in Tunisia.'
+                : 'Rejoignez WIN pour vivre et partager les meilleures expériences en Tunisie.'}
           </Text>
         </View>
 

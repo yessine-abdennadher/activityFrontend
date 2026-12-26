@@ -59,16 +59,17 @@ export const ExploreActivityCard: React.FC<ExploreActivityCardProps> = ({
     >
       {/* Vignette Image carrée aux coins arrondis */}
       <View style={styles.imageWrapper}>
-        <Image
-          source={{
-            uri:
-              activity.imageUrl ||
-              activity.image ||
-              'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80',
-          }}
-          style={styles.image}
-          resizeMode="cover"
-        />
+        {activity.imageUrl || activity.image ? (
+          <Image
+            source={{ uri: activity.imageUrl || activity.image }}
+            style={styles.image}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.image, { alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <Ionicons name="image-outline" size={24} color={isDark ? '#64748B' : '#94A3B8'} />
+          </View>
+        )}
       </View>
 
       {/* Contenu central */}

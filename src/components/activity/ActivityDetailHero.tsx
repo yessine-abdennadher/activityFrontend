@@ -41,15 +41,14 @@ export const ActivityDetailHero: React.FC<ActivityDetailHeroProps> = ({
   const { width: screenWidth } = useWindowDimensions();
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
-  const fallbackUri =
-    activity.imageUrl ||
-    activity.image ||
-    'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80';
+  const fallbackUri = activity.imageUrl || activity.image || '';
 
   const photosList =
     Array.isArray(activity.photos) && activity.photos.length > 0
       ? activity.photos
-      : [fallbackUri];
+      : fallbackUri
+        ? [fallbackUri]
+        : [];
 
   const hasMultiplePhotos = photosList.length > 1;
 

@@ -216,7 +216,7 @@ export const PartnerPerformanceTab: React.FC<PartnerPerformanceTabProps> = ({
         onUpgradePress={onUpgradePress}
       />
 
-      {/* Conseil d'Optimisation Hamla */}
+      {/* Conseil d'Optimisation WIN */}
       <View
         style={[
           styles.tipBox,

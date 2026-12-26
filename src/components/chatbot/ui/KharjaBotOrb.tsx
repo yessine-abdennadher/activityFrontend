@@ -10,7 +10,7 @@
  * 5. Coquille de verre poli (Glass Shell) : Fine bordure réfractive translucide de 1px.
  * 6. Ombre volumétrique au sol (Ambient Occlusion) : Ancre la sphère en 3D dans l'espace.
  *
- * Palette pastel officielle Tfarhida :
+ * Palette pastel officielle WIN :
  * ['#FCE3E4', '#C2A9FA', '#8CBBF8', '#DBCDFD']
  */
 
@@ -34,7 +34,7 @@ export interface KharjaBotOrbProps {
   style?: StyleProp<ViewStyle>;
 }
 
-// Palette pastel officielle Tfarhida
+// Palette pastel officielle WIN
 const PASTEL_COLORS = {
   roseBlush: '#FCE3E4',
   lilac: '#C2A9FA',

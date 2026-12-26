@@ -112,7 +112,7 @@ export const PerformancePremiumSection: React.FC<PerformancePremiumSectionProps>
               {hasFeaturedVenue ? 'En tête' : 'Prioritaire'}
             </Text>
             <Text style={[styles.miniStatLabel, { color: theme.textMuted }]}>
-              Classement Hamla
+              Classement WIN
             </Text>
           </View>
         </View>
