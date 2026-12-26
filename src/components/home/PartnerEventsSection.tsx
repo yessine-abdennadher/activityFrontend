@@ -32,28 +32,30 @@ export const PartnerEventsSection: React.FC<PartnerEventsSectionProps> = ({
     event: ActivityEvent;
   } | null>(null);
 
-  // Filtrer uniquement les activités ayant des événements actifs et non expirés
+  // PRO-06 : afficher TOUS les événements actifs et non expirés (triés chronologiquement)
   const nowTime = Date.now();
-  const activitiesWithEvents = React.useMemo(() => {
-    const list: Activity[] = [];
+  const displayItems = React.useMemo(() => {
+    const items: { activity: Activity; event: ActivityEvent; key: string; sortTs: number }[] = [];
     for (const act of activities) {
       if (!act.events || act.events.length === 0) continue;
-      const activeEvents = act.events.filter((evt) => {
-        if (evt.isArchived) return false;
-        if (evt.endDate && new Date(evt.endDate).getTime() < nowTime) return false;
-        return true;
+      act.events.forEach((evt, idx) => {
+        if (evt.isArchived) return;
+        if (evt.status && ['draft', 'cancelled', 'ended'].includes(evt.status)) return;
+        if (evt.endDate && new Date(evt.endDate).getTime() < nowTime) return;
+        const sortTs = evt.startDate ? new Date(evt.startDate).getTime() : Number.MAX_SAFE_INTEGER;
+        items.push({
+          activity: act,
+          event: evt,
+          key: `event-${act.id}-${evt.id || (evt as any)._id || idx}`,
+          sortTs: Number.isNaN(sortTs) ? Number.MAX_SAFE_INTEGER : sortTs,
+        });
       });
-      if (activeEvents.length > 0) {
-        list.push({ ...act, events: activeEvents });
-      }
     }
-    return list;
+    return items.sort((a, b) => a.sortTs - b.sortTs);
   }, [activities, nowTime]);
 
   // Aucun événement fictif : si la base ne contient aucun événement actif, masquer la section.
-  const displayList = activitiesWithEvents;
-
-  if (displayList.length === 0) return null;
+  if (displayItems.length === 0) return null;
 
   return (
     <View style={styles.container}>
@@ -80,20 +82,17 @@ export const PartnerEventsSection: React.FC<PartnerEventsSectionProps> = ({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollList}
       >
-        {displayList.map((act) => {
-          const mainEvent = act.events?.[0];
-          if (!mainEvent) return null;
-
-          return (
-            <EventCard
-              key={`event-${act.id}-${mainEvent.id || (mainEvent as any)._id || '0'}`}
-              activity={act}
-              event={mainEvent}
-              onPress={(activity, event) => setSelectedEventData({ activity, event })}
-              theme={theme}
-            />
-          );
-        })}
+        {displayItems.map(({ activity: act, event, key }) => (
+          <EventCard
+            key={key}
+            activity={act}
+            event={event}
+            onPress={(activity, selectedEvent) =>
+              setSelectedEventData({ activity, event: selectedEvent })
+            }
+            theme={theme}
+          />
+        ))}
       </ScrollView>
 
       {/* Interface Détail de l'Événement (Modal avec image, description, et lien restaurant) */}

@@ -116,6 +116,8 @@ export interface PowerCommunityReports {
   userVote?: 'yes' | 'no' | null;
 }
 
+export type EventLifecycleStatus = 'draft' | 'scheduled' | 'active' | 'cancelled' | 'ended';
+
 export interface ActivityEvent {
   _id?: string;
   id?: string;
@@ -128,6 +130,7 @@ export interface ActivityEvent {
   description?: string;
   category?: string; // music, food, party, art
   price?: number;
+  status?: EventLifecycleStatus;
   isArchived?: boolean;
   isPast?: boolean;
 }
