@@ -62,16 +62,35 @@ export async function fetchWithTimeout(
   timeoutMs: number = DEFAULT_API_TIMEOUT_MS
 ): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const externalSignal = options.signal;
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (err) {
     if ((err as { name?: string })?.name === 'AbortError') {
-      throw new ApiError('La requête a expiré. Vérifiez votre connexion.', {
-        code: 'TIMEOUT',
-        status: null,
-        retryable: true,
-      });
+      if (timedOut) {
+        throw new ApiError('La requête a expiré. Vérifiez votre connexion.', {
+          code: 'TIMEOUT',
+          status: null,
+          retryable: true,
+        });
+      }
+      throw err;
     }
     if (err instanceof TypeError) {
       throw new ApiError('Impossible de joindre le serveur.', {
@@ -83,6 +102,9 @@ export async function fetchWithTimeout(
     throw err;
   } finally {
     clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 

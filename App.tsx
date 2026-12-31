@@ -1,4 +1,6 @@
-import './src/services/ReactotronConfig';
+if (__DEV__) {
+  require('./src/services/ReactotronConfig');
+}
 
 import React, { useEffect, useState, useMemo } from 'react';
 import {
@@ -18,6 +20,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ErrorBoundary } from './src/components/ui/ErrorBoundary';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import {
@@ -679,23 +682,25 @@ export default function App() {
   };
 
   return (
-    <SafeAreaProvider>
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{ persister: asyncStoragePersister }}
-      >
-        <AppPreferencesProvider>
-          <LocationProvider>
-            <ToastProvider>
-              <NotificationProvider>
-                <OfflineBanner />
-                <IntroGate currentUser={currentUser} onAuthSuccess={setCurrentUser} onLogout={handleLogout} />
-              </NotificationProvider>
-            </ToastProvider>
-          </LocationProvider>
-        </AppPreferencesProvider>
-      </PersistQueryClientProvider>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{ persister: asyncStoragePersister }}
+        >
+          <AppPreferencesProvider>
+            <LocationProvider>
+              <ToastProvider>
+                <NotificationProvider>
+                  <OfflineBanner />
+                  <IntroGate currentUser={currentUser} onAuthSuccess={setCurrentUser} onLogout={handleLogout} />
+                </NotificationProvider>
+              </ToastProvider>
+            </LocationProvider>
+          </AppPreferencesProvider>
+        </PersistQueryClientProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
