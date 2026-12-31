@@ -347,7 +347,7 @@ function MainContent({
   return (
     <SafeAreaView
       edges={
-        (activeTab === 'home' || activeTab === 'profile') && !selectedActivity
+        selectedActivity || activeTab === 'home' || activeTab === 'profile'
           ? ['bottom', 'left', 'right']
           : undefined
       }
@@ -418,7 +418,7 @@ function MainContent({
                 {favorites.length > 0 && (
                   <View style={{ backgroundColor: `${theme.primary}18`, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 }}>
                     <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 13 }}>
-                      {favorites.length} {language === 'ar' ? 'المفضلة' : 'favoris'}
+                      {favorites.length} {t('favorites')}
                     </Text>
                   </View>
                 )}

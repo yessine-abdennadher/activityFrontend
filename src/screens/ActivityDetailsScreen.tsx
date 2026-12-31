@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { Activity, AuthUser } from '../types';
 import { useAppPreferences } from '../context/AppPreferencesContext';
+import { useTopInset } from '../hooks/useTopInset';
 import { useTranslation } from '../hooks/useTranslation';
 import { ActivityDetailHero } from '../components/activity/ActivityDetailHero';
 import { ActivityDetailInfo } from '../components/activity/ActivityDetailInfo';
@@ -61,6 +62,7 @@ export default function ActivityDetailsScreen({
   const { isDark, theme, language, electricityAlertActive } = useAppPreferences();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const topInset = useTopInset();
 
   // ── Localisation du contenu ───────────────────────────────────────────────
   const localizedName = getActivityLocalizedText(activity, 'name', language as any);
@@ -407,7 +409,7 @@ export default function ActivityDetailsScreen({
         <View
           style={[
             styles.previewTopBar,
-            { paddingTop: Math.max(insets.top, 12) + 6 },
+            { paddingTop: Math.max(topInset, 12) + 6 },
           ]}
         >
           <View style={styles.previewTopContent}>

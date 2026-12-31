@@ -21,7 +21,6 @@ import { updateUserAvatar } from '../services/authService';
 import {
   getNotificationsEnabled,
   setNotificationsEnabled as setPushServiceNotificationsEnabled,
-  triggerTestNotificationAsync,
 } from '../services/pushNotificationService';
 import type { AuthUser } from '../types';
 
@@ -52,9 +51,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [avatarPickerVisible, setAvatarPickerVisible] = useState(false);
   const [palettePickerVisible, setPalettePickerVisible] = useState(false);
   const [editProfileVisible, setEditProfileVisible] = useState(false);
-  const [editProfileTab, setEditProfileTab] = useState<'info' | 'password'>('info');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [isTestingNotif, setIsTestingNotif] = useState(false);
   const [locationServicesEnabled, setLocationServicesEnabled] = useState(true);
 
   // Charger la préférence de notification persistée
@@ -71,12 +68,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const handleTogglePushNotifications = async (val: boolean) => {
     setNotificationsEnabled(val);
     await setPushServiceNotificationsEnabled(val, language);
-  };
-
-  const handleTriggerTest = async () => {
-    setIsTestingNotif(true);
-    await triggerTestNotificationAsync(language);
-    setTimeout(() => setIsTestingNotif(false), 1500);
   };
 
   const activePaletteObj = APP_PALETTES.find((p) => p.id === palette) || APP_PALETTES[0];
@@ -326,27 +317,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             />
           </View>
 
-          {/* Bouton pour tester une notification instantanée */}
-          {notificationsEnabled && (
-            <TouchableOpacity
-              style={[
-                styles.testNotifBtn,
-                {
-                  backgroundColor: theme.primary + '14',
-                  borderColor: theme.primary + '35',
-                  flexDirection: isRTL ? 'row-reverse' : 'row',
-                },
-              ]}
-              onPress={handleTriggerTest}
-              activeOpacity={0.75}
-            >
-              <Ionicons name="flash" size={15} color={theme.primary} />
-              <Text style={[styles.testNotifText, { color: theme.primary }]}>
-                {isTestingNotif ? '...' : t('testNotificationBtn')}
-              </Text>
-            </TouchableOpacity>
-          )}
-
           {/* Raccourci Historique des Notifications */}
           <TouchableOpacity
             style={[
@@ -448,7 +418,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               },
             ]}
             onPress={() => {
-              setEditProfileTab('info');
               setEditProfileVisible(true);
             }}
             activeOpacity={0.75}
@@ -456,31 +425,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
               <Ionicons name="person-circle-outline" size={22} color={theme.primary} />
               <Text style={[styles.settingText, { color: theme.textMain }]}>
-                {language === 'ar' ? 'تعديل المعلومات الشخصية' : language === 'en' ? 'Edit Profile Info' : 'Modifier mes informations'}
-              </Text>
-            </View>
-            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textSub} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.settingRow,
-              {
-                backgroundColor: theme.cardBg,
-                borderColor: theme.cardBorder,
-                flexDirection: isRTL ? 'row-reverse' : 'row',
-              },
-            ]}
-            onPress={() => {
-              setEditProfileTab('password');
-              setEditProfileVisible(true);
-            }}
-            activeOpacity={0.75}
-          >
-            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
-              <Ionicons name="lock-closed-outline" size={22} color={theme.primary} />
-              <Text style={[styles.settingText, { color: theme.textMain }]}>
-                {language === 'ar' ? 'تغيير كلمة المرور' : language === 'en' ? 'Change Password' : 'Changer le mot de passe'}
+                {t('edit')}
               </Text>
             </View>
             <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textSub} />
@@ -608,7 +553,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       <EditProfileModal
         visible={editProfileVisible}
         user={currentUser}
-        initialTab={editProfileTab}
+        initialTab="info"
         onClose={() => setEditProfileVisible(false)}
         onUpdated={onUpdateUser}
       />
