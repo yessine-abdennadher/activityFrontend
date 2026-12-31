@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, ScrollView, StyleSheet, View, Alert, StatusBar, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTopInset } from '../hooks/useTopInset';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import { makeRedirectUri } from 'expo-auth-session';
@@ -37,7 +38,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { t } = useTranslation();
-  const topInset = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 0);
+  const topInset = useTopInset();
 
   const [mode, setMode] = useState<'welcome' | 'login' | 'signup' | 'forgot' | 'partner-signup'>(initialMode);
   const modeProgress = useRef(new Animated.Value(initialMode === 'welcome' ? 0 : 1)).current;

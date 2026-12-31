@@ -87,7 +87,7 @@ export const SignupView: React.FC<SignupViewProps> = ({
         </Text>
         <Text style={[styles.subtitle, { color: theme.textMuted }]}>
           {language === 'ar'
-            ? 'انضم إلى تفرهيدة لاكتشاف ومشاركة أفضل التجارب في تونس.'
+            ? 'انضم إلى WIN لاكتشاف ومشاركة أفضل التجارب في تونس.'
             : language === 'en'
               ? 'Join WIN to discover and share the best experiences in Tunisia.'
               : 'Rejoignez WIN pour vivre et partager les meilleures expériences en Tunisie.'}

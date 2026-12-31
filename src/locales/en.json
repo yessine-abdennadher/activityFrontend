@@ -576,5 +576,7 @@
   "powerOverrideTitleOn": "Power ON · Restored ({{count}})",
   "powerOverrideTitleOff": "Outage reported ({{count}})",
   "powerAreaOutageWarning": "Outage reported nearby ({{count}} venues within {{radius}} m) — check before heading out.",
-  "powerAreaOutageWithBackup": "Outage nearby ({{count}} venues within {{radius}} m) — this venue has a backup generator."
+  "powerAreaOutageWithBackup": "Outage nearby ({{count}} venues within {{radius}} m) — this venue has a backup generator.",
+  "profileEditPhoto": "Edit Photo",
+  "profileMemberFallback": "WIN Member"
 }

@@ -576,5 +576,7 @@
   "powerOverrideTitleOn": "Courant ON · Retour signalé ({{count}})",
   "powerOverrideTitleOff": "Coupure signalée ({{count}})",
   "powerAreaOutageWarning": "Coupure signalée dans le secteur ({{count}} lieux à < {{radius}} m) — vérifiez avant de partir.",
-  "powerAreaOutageWithBackup": "Coupure dans le secteur ({{count}} lieux à < {{radius}} m) — cet établissement est équipé d'un groupe électrogène."
+  "powerAreaOutageWithBackup": "Coupure dans le secteur ({{count}} lieux à < {{radius}} m) — cet établissement est équipé d'un groupe électrogène.",
+  "profileEditPhoto": "Modifier la photo",
+  "profileMemberFallback": "Membre WIN"
 }

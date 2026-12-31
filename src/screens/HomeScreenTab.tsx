@@ -13,10 +13,8 @@ import {
   Easing,
   RefreshControl,
   Alert,
-  Platform,
-  StatusBar,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTopInset } from '../hooks/useTopInset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../context/AppPreferencesContext';
@@ -76,8 +74,7 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
 }) => {
   const { isDark, theme, language } = usePreferences();
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  const topInset = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0);
+  const topInset = useTopInset();
   const {
     location,
     isLocating,
@@ -267,14 +264,21 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
             accessibilityRole="button"
             accessibilityLabel="Mon profil"
           >
-            <Image
-              source={{
-                uri:
-                  currentUser?.avatar ||
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-              }}
-              style={styles.avatar}
-            />
+            {currentUser?.avatar ? (
+              <Image
+                source={{ uri: currentUser.avatar }}
+                style={styles.avatar}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.avatar,
+                  { backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
+                ]}
+              >
+                <Ionicons name="person" size={22} color="#FFFFFF" />
+              </View>
+            )}
             <View style={styles.onlineBadge} />
           </TouchableOpacity>
 

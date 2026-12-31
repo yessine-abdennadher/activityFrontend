@@ -576,5 +576,7 @@
   "powerOverrideTitleOn": "الكهرباء متوفرة · تأكيد ({{count}})",
   "powerOverrideTitleOff": "انقطاع مبلّغ عنه ({{count}})",
   "powerAreaOutageWarning": "انقطاع مبلّغ عنه في المنطقة ({{count}} أماكن على بعد أقل من {{radius}} م) — يرجى التأكد قبل التوجه.",
-  "powerAreaOutageWithBackup": "انقطاع في المنطقة ({{count}} أماكن على بعد أقل من {{radius}} م) — هذا المكان مجهز بمولد كهربائي."
+  "powerAreaOutageWithBackup": "انقطاع في المنطقة ({{count}} أماكن على بعد أقل من {{radius}} م) — هذا المكان مجهز بمولد كهربائي.",
+  "profileEditPhoto": "تعديل الصورة",
+  "profileMemberFallback": "عضو WIN"
 }

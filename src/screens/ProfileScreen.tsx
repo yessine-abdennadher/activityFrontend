@@ -7,10 +7,8 @@ import {
   Image,
   TouchableOpacity,
   Switch,
-  Platform,
-  StatusBar,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTopInset } from '../hooks/useTopInset';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferences } from '../context/AppPreferencesContext';
@@ -48,8 +46,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 }) => {
   const { isDark, theme, toggleDarkMode, language, setLanguage, palette } = usePreferences();
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  const topInset = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0);
+  const topInset = useTopInset();
   const isRTL = language === 'ar';
 
   const [avatarPickerVisible, setAvatarPickerVisible] = useState(false);
@@ -135,14 +132,21 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             accessibilityRole="button"
             accessibilityLabel={t('changeAvatarTitle')}
           >
-            <Image
-              source={{
-                uri:
-                  currentUser?.avatar ||
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-              }}
-              style={styles.profileAvatar}
-            />
+            {currentUser?.avatar ? (
+              <Image
+                source={{ uri: currentUser.avatar }}
+                style={styles.profileAvatar}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.profileAvatar,
+                  { backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
+                ]}
+              >
+                <Ionicons name="person" size={38} color="#FFFFFF" />
+              </View>
+            )}
             <View style={[styles.avatarCameraBadge, { backgroundColor: theme.headerBg || '#0369A1' }]}>
               <Ionicons name="camera" size={16} color="#FFFFFF" />
             </View>
@@ -154,12 +158,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             activeOpacity={0.8}
           >
             <Ionicons name="create-outline" size={13} color="#FFFFFF" />
-            <Text style={styles.editPhotoPillText}>
-              {language === 'ar' ? 'تعديل الصورة' : language === 'en' ? 'Edit Photo' : 'Modifier la photo'}
-            </Text>
+            <Text style={styles.editPhotoPillText}>{t('profileEditPhoto')}</Text>
           </TouchableOpacity>
 
-          <Text style={styles.profileName}>{currentUser?.name || 'Membre WIN'}</Text>
+          <Text style={styles.profileName}>{currentUser?.name || t('profileMemberFallback')}</Text>
           <Text style={styles.profileEmail}>{currentUser?.email || ''}</Text>
 
           <View style={[styles.roleBadge, { backgroundColor: roleColor }]}>
