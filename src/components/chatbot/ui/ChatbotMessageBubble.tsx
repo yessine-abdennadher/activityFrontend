@@ -19,6 +19,12 @@ const ACTION_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   OPEN_PARTNER_DASHBOARD: 'storefront-outline',
   OPEN_ACTIVITY_DETAIL: 'location-outline',
   OPEN_TAB: 'compass-outline',
+  CALL_PHONE: 'call-outline',
+  OPEN_WHATSAPP: 'logo-whatsapp',
+  OPEN_MAPS: 'navigate-outline',
+  OPEN_URL: 'open-outline',
+  OPEN_AUTH: 'log-in-outline',
+  OPEN_RECOMMENDATION_FLOW: 'sparkles-outline',
 };
 
 interface ChatbotMessageBubbleProps {

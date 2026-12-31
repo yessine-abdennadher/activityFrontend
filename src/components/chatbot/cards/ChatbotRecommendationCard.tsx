@@ -277,8 +277,12 @@ export const ChatbotRecommendationCard: React.FC<ChatbotRecommendationCardProps>
               <TouchableOpacity
                 style={[styles.amenityPill, { backgroundColor: isDark ? 'rgba(139,92,246,0.16)' : '#F5F3FF', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }]}
                 onPress={() => {
-                  if (card.menuPdfUrl) {
-                    void Linking.openURL(card.menuPdfUrl);
+                  const safeUrl =
+                    card.menuPdfUrl && /^https?:\/\//i.test(card.menuPdfUrl.trim())
+                      ? card.menuPdfUrl.trim()
+                      : null;
+                  if (safeUrl) {
+                    void Linking.openURL(safeUrl);
                   } else {
                     onPress?.(card.id);
                   }

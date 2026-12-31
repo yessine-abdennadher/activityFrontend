@@ -150,12 +150,16 @@ async function completeAuthSession(payload: any): Promise<AuthUser> {
   return mappedUser;
 }
 
-export async function fetchWithSessionRefresh(url: string, options: RequestInit = {}): Promise<Response> {
+export async function fetchWithSessionRefresh(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = 10_000
+): Promise<Response> {
   const hadSession = Boolean(accessToken || refreshToken);
   const send = (token: string | null) => {
     const headers = new Headers(options.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    return fetchWithTimeout(url, { ...options, headers }, 10_000);
+    return fetchWithTimeout(url, { ...options, headers }, timeoutMs);
   };
 
   let response = await send(accessToken);

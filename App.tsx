@@ -540,13 +540,13 @@ function MainContent({
                         longitude: Number(params.longitude),
                         label: params.name ? String(params.name) : undefined,
                       });
-                    } else if (params.url) {
-                      void Linking.openURL(String(params.url));
+                    } else if (typeof params.url === 'string' && /^https?:\/\//i.test(params.url.trim())) {
+                      void Linking.openURL(params.url.trim());
                     }
                     break;
                   case 'OPEN_URL':
-                    if (params.url) {
-                      void Linking.openURL(String(params.url));
+                    if (typeof params.url === 'string' && /^https?:\/\//i.test(params.url.trim())) {
+                      void Linking.openURL(params.url.trim());
                     }
                     break;
                   case 'OPEN_TAB': {

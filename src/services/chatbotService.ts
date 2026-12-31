@@ -69,7 +69,7 @@ export interface ChatHistoryItem {
 function fetchWithTimeout(url: string, opts: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetchWithSessionRefresh(url, { ...opts, signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetchWithSessionRefresh(url, { ...opts, signal: controller.signal }, timeoutMs).finally(() => clearTimeout(timer));
 }
 
 async function apiChatFetch(
@@ -355,7 +355,7 @@ export const chatbotService = {
       const historyEntry: ChatHistoryItem = {
         id: existingIndex >= 0 ? history[existingIndex].id : `chat-${item.sessionId}-${now}`,
         sessionId: item.sessionId,
-        sessionToken: '',
+        sessionToken: item.sessionToken || (existingIndex >= 0 ? history[existingIndex].sessionToken : ''),
         title: computedTitle,
         preview: previewText,
         updatedAt: now,
@@ -414,9 +414,11 @@ export const chatbotService = {
    * Charge et restaure une discussion passée comme session active.
    */
   async resumeConversation(item: ChatHistoryItem): Promise<void> {
-    if (!item.sessionId || !item.sessionToken) return;
+    if (!item.sessionId) return;
     await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_ID, item.sessionId);
-    await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_TOKEN, item.sessionToken);
+    if (item.sessionToken) {
+      await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_TOKEN, item.sessionToken);
+    }
   },
 };
 
