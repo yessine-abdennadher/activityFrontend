@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeColors } from '../../theme/theme';
 
-export type AdminDashboardTab = 'kpi' | 'activities' | 'reviews' | 'partners' | 'users' | 'diagnostics';
+export type AdminDashboardTab = 'kpi' | 'activities' | 'reviews' | 'partners' | 'users' | 'diagnostics' | 'chatbot';
 
 interface AdminDashboardTabsProps {
   activeTab: AdminDashboardTab;
@@ -20,6 +20,7 @@ const TABS: Array<{ id: AdminDashboardTab; icon: React.ComponentProps<typeof Ion
   { id: 'partners', icon: 'business-outline' },
   { id: 'users', icon: 'people-outline' },
   { id: 'diagnostics', icon: 'pulse-outline' },
+  { id: 'chatbot', icon: 'sparkles-outline' },
 ];
 
 export const AdminDashboardTabs: React.FC<AdminDashboardTabsProps> = ({ activeTab, onSelectTab, theme, isRTL, labels }) => (

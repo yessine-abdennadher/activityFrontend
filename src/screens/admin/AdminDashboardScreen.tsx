@@ -28,6 +28,7 @@ import {
   PartnerTier,
 } from '../../types';
 import { AdminDiagnosticsTab } from '../../components/admin/AdminDiagnosticsTab';
+import { AdminChatbotTab } from '../../components/admin/AdminChatbotTab';
 import { AdminPartnersTab } from '../../components/admin/AdminPartnersTab';
 import { PartnerTierModal } from '../../components/admin/PartnerTierModal';
 import { ReviewModerationTab } from '../../components/admin/ReviewModerationTab';
@@ -335,6 +336,7 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
           partners: t('adminTabPartners'),
           users: t('adminTabUsers'),
           diagnostics: t('adminTabDiagnostics'),
+          chatbot: 'Chatbot IA',
         }}
       />
 
@@ -359,7 +361,8 @@ export const AdminDashboardScreen: React.FC<AdminDashboardScreenProps> = ({
           }
         >
           {activeTab === 'reviews' && <ReviewModerationTab />}
-          {activeTab !== 'reviews' && (() => {
+          {activeTab === 'chatbot' && <AdminChatbotTab />}
+          {activeTab !== 'reviews' && activeTab !== 'chatbot' && (() => {
             const loading =
               activeTab === 'kpi'
                 ? statsLoading

@@ -33,6 +33,7 @@ export const STORAGE_KEYS = {
   PUSH_TOKEN: 'activitytn_push_token',
   CHAT_SESSION_ID: 'activitytn_chat_session_id',
   CHAT_SESSION_TOKEN: 'activitytn_chat_session_token',
+  CHAT_HISTORY_TOKENS: 'activitytn_chat_history_tokens',
   CHAT_CONVERSATION_HISTORY: 'activitytn_chat_conversation_history',
 } as const;
 
@@ -41,6 +42,7 @@ const SECURE_KEYS = new Set<string>([
   STORAGE_KEYS.ACCESS_TOKEN,
   STORAGE_KEYS.REFRESH_TOKEN,
   STORAGE_KEYS.CHAT_SESSION_TOKEN,
+  STORAGE_KEYS.CHAT_HISTORY_TOKENS,
 ]);
 
 function isSecureKey(key: string): boolean {

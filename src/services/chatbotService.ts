@@ -355,7 +355,7 @@ export const chatbotService = {
       const historyEntry: ChatHistoryItem = {
         id: existingIndex >= 0 ? history[existingIndex].id : `chat-${item.sessionId}-${now}`,
         sessionId: item.sessionId,
-        sessionToken: item.sessionToken || (existingIndex >= 0 ? history[existingIndex].sessionToken : ''),
+        sessionToken: '',
         title: computedTitle,
         preview: previewText,
         updatedAt: now,
@@ -378,6 +378,18 @@ export const chatbotService = {
       // Limiter à 30 discussions max
       const capped = updatedList.slice(0, 30);
       await Storage.setItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY, JSON.stringify(capped));
+
+      // Stocker le sessionToken uniquement dans SecureStore (jamais en clair dans AsyncStorage)
+      if (item.sessionToken) {
+        const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
+        tokenMap[item.sessionId] = item.sessionToken;
+        const activeIds = new Set(capped.map((h) => h.sessionId));
+        const pruned: Record<string, string> = {};
+        for (const [sid, tok] of Object.entries(tokenMap)) {
+          if (activeIds.has(sid) && tok) pruned[sid] = tok;
+        }
+        await Storage.setJson(STORAGE_KEYS.CHAT_HISTORY_TOKENS, pruned);
+      }
     } catch (e) {
       console.warn('[chatbotService] Erreur lors de la sauvegarde de l\'historique:', e);
     }
@@ -389,10 +401,18 @@ export const chatbotService = {
   async deleteConversation(idOrSessionId: string): Promise<ChatHistoryItem[]> {
     try {
       const history = await this.getConversationHistory();
+      const removed = history.filter(
+        (h) => h.id === idOrSessionId || h.sessionId === idOrSessionId
+      );
       const filtered = history.filter(
         (h) => h.id !== idOrSessionId && h.sessionId !== idOrSessionId
       );
       await Storage.setItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY, JSON.stringify(filtered));
+      if (removed.length > 0) {
+        const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
+        for (const r of removed) delete tokenMap[r.sessionId];
+        await Storage.setJson(STORAGE_KEYS.CHAT_HISTORY_TOKENS, tokenMap);
+      }
       return filtered;
     } catch {
       return [];
@@ -405,6 +425,7 @@ export const chatbotService = {
   async clearAllConversations(): Promise<void> {
     try {
       await Storage.removeItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY);
+      await Storage.removeItem(STORAGE_KEYS.CHAT_HISTORY_TOKENS);
     } catch (e) {
       console.warn('[chatbotService] Erreur lors de la suppression de l\'historique:', e);
     }
@@ -416,8 +437,10 @@ export const chatbotService = {
   async resumeConversation(item: ChatHistoryItem): Promise<void> {
     if (!item.sessionId) return;
     await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_ID, item.sessionId);
-    if (item.sessionToken) {
-      await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_TOKEN, item.sessionToken);
+    const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
+    const resolvedToken = item.sessionToken || tokenMap[item.sessionId] || '';
+    if (resolvedToken) {
+      await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_TOKEN, resolvedToken);
     }
   },
 };

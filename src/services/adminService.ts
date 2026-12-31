@@ -28,6 +28,59 @@ export interface AdminReviewItem {
   createdAt: string;
 }
 
+export interface AdminChatAnalytics {
+  range: string;
+  kpis: {
+    totalTurns: number;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+    avgLatencyMs: number;
+    p95LatencyMs: number;
+    ragCacheHits: number;
+    zeroResultsRate: number;
+  };
+  providers: Array<{ provider: string; calls: number; totalTokens: number; estimatedCostUsd: number }>;
+  domains: Array<{ domain: string; turns: number; zeroResults: number; zeroResultsRate: number; avgLatencyMs: number }>;
+  topFallbackReasons: Array<{ reason: string; count: number }>;
+}
+
+export interface AdminChatIssueItem {
+  id: string;
+  kind: string;
+  query: string;
+  intent: string;
+  domain?: string;
+  lang: string;
+  ragFallbackReason?: string | null;
+  resultsCount?: number;
+  createdAt: string;
+}
+
+export async function fetchAdminChatAnalytics(range: '24h' | '7d' | '30d' = '7d'): Promise<AdminChatAnalytics> {
+  const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/admin/chat/analytics?range=${range}`, {
+    headers: getHeaders(),
+  });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.message || 'Impossible de charger les analytiques IA.');
+  return data;
+}
+
+export async function fetchAdminChatIssues(
+  type: 'all' | 'negative' | 'unknown' | 'zero_results' | 'rag_fallback' = 'all',
+  page = 1,
+  limit = 20
+): Promise<{ total: number; issues: AdminChatIssueItem[] }> {
+  const response = await fetchWithSessionRefresh(
+    `${getApiBaseUrl()}/admin/chat/issues?type=${type}&page=${page}&limit=${limit}`,
+    { headers: getHeaders() }
+  );
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.message || 'Impossible de charger les problèmes chatbot.');
+  return data;
+}
+
 export async function fetchReviewsForModeration(page = 1): Promise<{ reviews: AdminReviewItem[]; total: number; totalPages: number }> {
   const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/admin/reviews?status=pending&page=${page}&limit=20`, { headers: getHeaders() });
   const data = await response.json();
