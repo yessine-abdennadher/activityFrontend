@@ -171,7 +171,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNavigate }
   }, [floatAnim, reduceMotion]);
 
   // Smooth slide transition + circular ring progress update
-  // Keep native-driver and JS-driver animations separate (never mix in Animated.parallel)
+  // Never drop content opacity to 0 so a cancelled/stalled native animation
+  // can never leave the screen blank on Android.
   useEffect(() => {
     const targetProgress = (slide + 1) / 4;
     if (reduceMotion) {
@@ -180,20 +181,27 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNavigate }
       return;
     }
 
+    slideEnter.stopAnimation();
+    progressAnim.stopAnimation();
     slideEnter.setValue(0);
+
     const enterAnim = Animated.timing(slideEnter, {
       toValue: 1,
-      duration: 360,
+      duration: 320,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     const ringAnim = Animated.timing(progressAnim, {
       toValue: targetProgress,
-      duration: 380,
+      duration: 360,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     });
-    enterAnim.start();
+    enterAnim.start(({ finished }) => {
+      if (!finished) {
+        slideEnter.setValue(1);
+      }
+    });
     ringAnim.start();
 
     return () => {
@@ -255,13 +263,17 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNavigate }
     inputRange: [0, 1],
     outputRange: [6, -6],
   });
+  const enterOpacity = slideEnter.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.85, 1],
+  });
   const enterTranslateY = slideEnter.interpolate({
     inputRange: [0, 1],
-    outputRange: [18, 0],
+    outputRange: [14, 0],
   });
   const enterScale = slideEnter.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.94, 1],
+    outputRange: [0.96, 1],
   });
 
   const ringTrackColor = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(148, 163, 184, 0.25)';
@@ -342,7 +354,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNavigate }
             style={[
               styles.heroArea,
               {
-                opacity: slideEnter,
+                opacity: enterOpacity,
                 transform: [{ translateY: floatTranslateY }, { scale: enterScale }],
               },
             ]}
@@ -367,7 +379,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNavigate }
             style={[
               styles.textStack,
               {
-                opacity: slideEnter,
+                opacity: enterOpacity,
                 transform: [{ translateY: enterTranslateY }],
               },
             ]}
