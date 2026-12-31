@@ -16,6 +16,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { AvatarPickerModal } from '../components/profile/AvatarPickerModal';
 import { PalettePickerModal } from '../components/profile/PalettePickerModal';
 import { EditProfileModal } from '../components/profile/EditProfileModal';
+import { ScrollableModal } from '../components/ui/ScrollableModal';
 import { APP_PALETTES } from '../theme/palettes';
 import { updateUserAvatar } from '../services/authService';
 import {
@@ -32,6 +33,7 @@ interface ProfileScreenProps {
   onOpenNotifications: () => void;
   onOpenAdminDashboard: () => void;
   onOpenPartnerDashboard: () => void;
+  onReplayOnboarding?: () => void;
 }
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
@@ -42,6 +44,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenNotifications,
   onOpenAdminDashboard,
   onOpenPartnerDashboard,
+  onReplayOnboarding,
 }) => {
   const { isDark, theme, toggleDarkMode, language, setLanguage, palette } = usePreferences();
   const { t } = useTranslation();
@@ -51,6 +54,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [avatarPickerVisible, setAvatarPickerVisible] = useState(false);
   const [palettePickerVisible, setPalettePickerVisible] = useState(false);
   const [editProfileVisible, setEditProfileVisible] = useState(false);
+  const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [locationServicesEnabled, setLocationServicesEnabled] = useState(true);
 
@@ -508,6 +512,48 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             />
           </View>
 
+          {/* Revoir l'introduction (Onboarding WIN) */}
+          {onReplayOnboarding && (
+            <TouchableOpacity
+              style={[
+                styles.settingRow,
+                {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.cardBorder,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                },
+              ]}
+              onPress={onReplayOnboarding}
+              activeOpacity={0.75}
+            >
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+                <Ionicons name="sparkles-outline" size={22} color={theme.primary} />
+                <Text style={[styles.settingText, { color: theme.textMain }]}>{t('onboarding')}</Text>
+              </View>
+              <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textSub} />
+            </TouchableOpacity>
+          )}
+
+          {/* Politique de confidentialité */}
+          <TouchableOpacity
+            style={[
+              styles.settingRow,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.cardBorder,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+            onPress={() => setPrivacyModalVisible(true)}
+            activeOpacity={0.75}
+          >
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+              <Ionicons name="shield-checkmark-outline" size={22} color={theme.primary} />
+              <Text style={[styles.settingText, { color: theme.textMain }]}>{t('privacyTitle')}</Text>
+            </View>
+            <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textSub} />
+          </TouchableOpacity>
+
           {/* Bouton Déconnexion */}
           <TouchableOpacity
             style={[
@@ -557,6 +603,63 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         onClose={() => setEditProfileVisible(false)}
         onUpdated={onUpdateUser}
       />
+
+      <ScrollableModal
+        visible={privacyModalVisible}
+        onClose={() => setPrivacyModalVisible(false)}
+        title={t('privacyTitle')}
+        subtitle={t('privacySubtitle')}
+        height="78%"
+        theme={theme}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 12 }}
+      >
+        {[
+          { icon: 'folder-outline' as const, title: t('privacyDataTitle'), desc: t('privacyDataDesc') },
+          { icon: 'location-outline' as const, title: t('privacyGpsTitle'), desc: t('privacyGpsDesc') },
+          { icon: 'camera-outline' as const, title: t('privacyCameraTitle'), desc: t('privacyCameraDesc') },
+          { icon: 'notifications-outline' as const, title: t('privacyNotifTitle'), desc: t('privacyNotifDesc') },
+          { icon: 'shield-checkmark-outline' as const, title: t('privacyRightsTitle'), desc: t('privacyRightsDesc') },
+        ].map((item) => (
+          <View
+            key={item.title}
+            style={{
+              backgroundColor: isDark ? '#151D3B' : '#F8FAFC',
+              borderColor: theme.cardBorder,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 14,
+              gap: 6,
+            }}
+          >
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name={item.icon} size={18} color={theme.primary} />
+              <Text style={{ fontSize: 14, fontWeight: '800', color: theme.textMain }}>
+                {item.title}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 13, lineHeight: 19, color: theme.textMuted, textAlign: isRTL ? 'right' : 'left' }}>
+              {item.desc}
+            </Text>
+          </View>
+        ))}
+
+        <TouchableOpacity
+          onPress={() => setPrivacyModalVisible(false)}
+          activeOpacity={0.85}
+          style={{
+            marginTop: 6,
+            height: 50,
+            borderRadius: 999,
+            backgroundColor: theme.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>
+            {t('privacyClose')}
+          </Text>
+        </TouchableOpacity>
+      </ScrollableModal>
     </ScrollView>
   );
 };

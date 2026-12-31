@@ -339,7 +339,7 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
         <View style={{ marginTop: 14 }}>
           <AnimatedGlowButton
             title={t('recommendations')}
-            subtitle={t('recommendationIntro')}
+            subtitle={t('recommendationShortSub')}
             onPress={onOpenRecommendations}
           />
         </View>

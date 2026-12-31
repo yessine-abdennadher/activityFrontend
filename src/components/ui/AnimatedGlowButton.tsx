@@ -1,9 +1,18 @@
-import React, { useEffect, useRef } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Animated, Easing, Image } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../context/AppPreferencesContext';
-import { useTranslation } from '../../hooks/useTranslation';
-import { APP_PALETTES } from '../../theme/palettes';
+import { WIN_COLORS, WIN_GRADIENTS } from '../../theme/colors';
 
 interface AnimatedGlowButtonProps {
   title: string;
@@ -18,192 +27,100 @@ export const AnimatedGlowButton: React.FC<AnimatedGlowButtonProps> = ({
   onPress,
   icon,
 }) => {
-  const { theme, isDark, language, palette: activePaletteId } = usePreferences();
-  const { t } = useTranslation();
+  const { isDark, language } = usePreferences();
   const isRTL = language === 'ar';
 
-  // Récupérer la palette active et ses couleurs lumière / sombre
-  const activePalette = APP_PALETTES.find((p) => p.id === activePaletteId) || APP_PALETTES[0];
-  const paletteColors = isDark ? activePalette.dark : activePalette.light;
-  const primaryColor = paletteColors.primary;
-  const secondaryColor = paletteColors.secondary;
-  const shadowColor = isDark ? primaryColor : paletteColors.shadowColor;
-
+  const [reduceMotion, setReduceMotion] = useState(false);
   const pressScale = useRef(new Animated.Value(1)).current;
-  const glowAnim = useRef(new Animated.Value(0)).current;
   const orbRotate = useRef(new Animated.Value(0)).current;
-  const sweepAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // 1. Neon pulse breathing
-    const glowLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(glowAnim, {
-          toValue: 1,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(glowAnim, {
-          toValue: 0,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduceMotion(enabled);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-    // 2. Smooth 360-degree rotating 3D iridescent orb
+  useEffect(() => {
+    if (reduceMotion) {
+      orbRotate.setValue(0);
+      return;
+    }
     const rotateLoop = Animated.loop(
       Animated.timing(orbRotate, {
         toValue: 1,
-        duration: 5000,
+        duration: 10000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
     );
-
-    // 3. Smooth cyber shimmer beam sweep
-    const sweepLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(sweepAnim, {
-          toValue: 1,
-          duration: 2500,
-          easing: Easing.inOut(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.delay(1200),
-        Animated.timing(sweepAnim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    glowLoop.start();
     rotateLoop.start();
-    sweepLoop.start();
-
-    return () => {
-      glowLoop.stop();
-      rotateLoop.stop();
-      sweepLoop.stop();
-    };
-  }, [glowAnim, orbRotate, sweepAnim]);
+    return () => rotateLoop.stop();
+  }, [orbRotate, reduceMotion]);
 
   const spin = orbRotate.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
   });
 
-  const sweepTranslateX = sweepAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: isRTL ? [350, -150] : [-150, 350],
-  });
-
   const handlePressIn = () => {
-    Animated.spring(pressScale, { toValue: 0.95, speed: 50, useNativeDriver: true }).start();
+    Animated.spring(pressScale, { toValue: 0.97, speed: 50, useNativeDriver: true }).start();
   };
 
   const handlePressOut = () => {
-    Animated.spring(pressScale, { toValue: 1, speed: 30, bounciness: 8, useNativeDriver: true }).start();
+    Animated.spring(pressScale, { toValue: 1, speed: 30, bounciness: 6, useNativeDriver: true }).start();
   };
+
+  const bgColors: readonly [string, string] = isDark
+    ? ['rgba(15, 23, 42, 0.94)', 'rgba(21, 29, 59, 0.94)']
+    : ['rgba(255, 255, 255, 0.96)', 'rgba(245, 243, 255, 0.94)'];
+
+  const borderColor = isDark
+    ? 'rgba(255, 255, 255, 0.14)'
+    : 'rgba(139, 92, 246, 0.18)';
 
   return (
     <TouchableOpacity
       onPress={onPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      activeOpacity={0.92}
+      activeOpacity={0.94}
       accessibilityRole="button"
       accessibilityLabel={title}
     >
       <Animated.View
         style={[
-          styles.glowWrapper,
+          styles.shadowWrap,
           {
-            shadowColor: shadowColor,
-            shadowOpacity: isDark ? 0.45 : 0.22,
+            shadowColor: isDark ? '#000000' : '#4F46E5',
+            shadowOpacity: isDark ? 0.35 : 0.16,
             transform: [{ scale: pressScale }],
           },
         ]}
       >
-        <View
-          style={[
-            styles.cyberContainer,
-            {
-              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : `${primaryColor}35`,
-            },
-          ]}
+        <LinearGradient
+          colors={bgColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.card, { borderColor }]}
         >
-          {/* Pulsing neon border overlay adapté à la couleur secondaire de la palette */}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.borderGlowOverlay,
-              {
-                borderColor: secondaryColor,
-                opacity: glowAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.35, 0.95],
-                }),
-              },
-            ]}
-          />
-
-          {/* Luminous Light/Dark Glass Backdrop */}
-          <View
-            style={[
-              styles.deepBackdrop,
-              {
-                backgroundColor: isDark ? 'rgba(30, 41, 59, 0.5)' : 'rgba(255, 255, 255, 0.3)',
-              },
-            ]}
-          />
-
-          {/* Soft Luminous corner accents harmonisés avec la palette active */}
-          <View
-            style={[
-              styles.cornerGlow,
-              isRTL ? styles.cornerTopLeft : styles.cornerTopRight,
-              { backgroundColor: `${secondaryColor}25` },
-            ]}
-          />
-          <View
-            style={[
-              styles.cornerGlow,
-              isRTL ? styles.cornerBottomRight : styles.cornerBottomLeft,
-              { backgroundColor: `${primaryColor}20` },
-            ]}
-          />
-
-          {/* Shimmer light beam sweep */}
-          <Animated.View
-            style={[
-              styles.shimmerBeam,
-              {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.5)',
-                transform: [{ translateX: sweepTranslateX }, { skewX: isRTL ? '20deg' : '-20deg' }],
-              },
-            ]}
-          />
-
-          {/* Content Row avec support RTL */}
-          <View style={[styles.contentRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            {/* 3D Iridescent Rotating Holographic Orb */}
+          <View style={[styles.contentRow, isRTL && styles.rowReverse]}>
+            {/* Subtle glowing 3D iridescent orb */}
             <View
               style={[
-                styles.badgeWrapper,
+                styles.orbOuter,
                 {
-                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                  borderColor: `${primaryColor}50`,
-                  shadowColor: primaryColor,
+                  backgroundColor: isDark ? '#1E293B' : WIN_COLORS.white,
+                  borderColor: isDark ? 'rgba(56, 189, 248, 0.35)' : 'rgba(139, 92, 246, 0.25)',
                 },
               ]}
             >
-              <Animated.View style={[styles.orbRotateWrapper, { transform: [{ rotate: spin }] }]}>
+              <Animated.View style={[styles.orbSpin, { transform: [{ rotate: spin }] }]}>
                 {icon ? (
                   icon
                 ) : (
@@ -214,186 +131,161 @@ export const AnimatedGlowButton: React.FC<AnimatedGlowButtonProps> = ({
                   />
                 )}
               </Animated.View>
-              {/* Iridescent glass rim reflection */}
-              <View
-                style={[
-                  styles.orbGlassRing,
-                  { borderColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.7)' },
-                ]}
-              />
             </View>
 
-            {/* Text details avec couleurs mode sombre et typographie dynamique */}
-            <View style={styles.textContainer}>
-              <View style={[styles.titleRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-                <Text style={[styles.title, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+            {/* Clean title + concise subtitle */}
+            <View style={styles.textCol}>
+              <View style={[styles.titleRow, isRTL && styles.rowReverse]}>
+                <Text
+                  style={[
+                    styles.title,
+                    { color: isDark ? WIN_COLORS.white : WIN_COLORS.slate900 },
+                  ]}
+                  numberOfLines={1}
+                >
                   {title}
                 </Text>
-           
+                <View
+                  style={[
+                    styles.smartBadge,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(0, 210, 255, 0.16)'
+                        : 'rgba(37, 99, 235, 0.10)',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.smartBadgeText,
+                      { color: isDark ? WIN_COLORS.cyanLight : WIN_COLORS.blue },
+                    ]}
+                  >
+                    SMART
+                  </Text>
+                </View>
               </View>
-              {!!subtitle && (
+
+              {Boolean(subtitle) && (
                 <Text
                   style={[
                     styles.subtitle,
                     {
-                      color: isDark ? '#94A3B8' : '#475569',
+                      color: isDark ? WIN_COLORS.slate300 : WIN_COLORS.slate600,
                       textAlign: isRTL ? 'right' : 'left',
                     },
                   ]}
-                  numberOfLines={2}
+                  numberOfLines={1}
                 >
                   {subtitle}
                 </Text>
               )}
             </View>
 
-            {/* Arrow chevron adapté à la palette et à la direction RTL */}
-            <View
-              style={[
-                styles.arrowBox,
-                {
-                  backgroundColor: isDark ? `${primaryColor}25` : `${primaryColor}14`,
-                },
-              ]}
+            {/* Gradient primary CTA arrow button */}
+            <LinearGradient
+              colors={WIN_GRADIENTS.buttonPrimary}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.arrowCircle}
             >
               <Ionicons
                 name={isRTL ? 'arrow-back' : 'arrow-forward'}
                 size={18}
-                color={isDark ? secondaryColor : primaryColor}
+                color={WIN_COLORS.white}
               />
-            </View>
+            </LinearGradient>
           </View>
-        </View>
+        </LinearGradient>
       </Animated.View>
     </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
-  glowWrapper: {
+  shadowWrap: {
     borderRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
     shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 10,
+    elevation: 6,
   },
-  borderGlowOverlay: {
-    ...StyleSheet.absoluteFill,
+  card: {
     borderRadius: 24,
-    borderWidth: 2,
-    zIndex: 5,
-  },
-  cyberContainer: {
-    minHeight: 76,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    position: 'relative',
-  },
-  deepBackdrop: {
-    ...StyleSheet.absoluteFill,
-  },
-  cornerGlow: {
-    position: 'absolute',
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-  },
-  cornerTopRight: {
-    top: -50,
-    right: -30,
-  },
-  cornerTopLeft: {
-    top: -50,
-    left: -30,
-  },
-  cornerBottomLeft: {
-    bottom: -60,
-    left: -30,
-  },
-  cornerBottomRight: {
-    bottom: -60,
-    right: -30,
-  },
-  shimmerBeam: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 75,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
   contentRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    zIndex: 10,
   },
-  badgeWrapper: {
+  rowReverse: {
+    flexDirection: 'row-reverse',
+  },
+  orbOuter: {
     width: 48,
     height: 48,
     borderRadius: 24,
     borderWidth: 1.5,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
-    position: 'relative',
-    overflow: 'hidden',
+    shadowColor: WIN_COLORS.blue,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
+    elevation: 3,
   },
-  orbRotateWrapper: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  orbSpin: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
   orbImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
   },
-  orbGlassRing: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    pointerEvents: 'none',
-  },
-  textContainer: {
+  textCol: {
     flex: 1,
+    gap: 3,
   },
   titleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 0.2,
-  },
-  magicPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  magicText: {
-    fontSize: 10,
+    fontSize: 15.5,
     fontWeight: '800',
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  smartBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  smartBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   subtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 3,
-    lineHeight: 16,
+    fontSize: 12.5,
+    fontWeight: '500',
   },
-  arrowBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  arrowCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: WIN_COLORS.blue,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    elevation: 4,
   },
 });

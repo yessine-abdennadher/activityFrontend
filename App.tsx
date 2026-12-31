@@ -87,11 +87,13 @@ function MainContent({
   onLogout,
   onUpdateUser,
   onOpenAuth,
+  onReplayOnboarding,
 }: {
   currentUser: AuthUser | null;
   onLogout: () => void;
   onUpdateUser: (user: AuthUser) => void;
   onOpenAuth?: () => void;
+  onReplayOnboarding?: () => void;
 }) {
   const { isDark, theme, toggleDarkMode, language, setLanguage } = usePreferences();
   const { t } = useTranslation();
@@ -590,6 +592,7 @@ function MainContent({
             favoritesCount={favorites.length}
             onUpdateUser={onUpdateUser}
             onLogout={handleLogout}
+            onReplayOnboarding={onReplayOnboarding}
             onOpenNotifications={() => setActiveTab('notifications')}
             onOpenAdminDashboard={() => setAdminDashboardVisible(true)}
             onOpenPartnerDashboard={() => setPartnerDashboardVisible(true)}
@@ -706,6 +709,7 @@ function IntroGate({
   onLogout: () => void;
 }) {
   const [screen, setScreen] = useState<'checking' | 'splash' | 'onboarding' | 'auth' | 'app'>('checking');
+  const [userOnboardingStatus, setUserOnboardingStatus] = useState<'checking' | 'pending' | 'done'>('checking');
 
   useEffect(() => {
     let mounted = true;
@@ -721,6 +725,24 @@ function IntroGate({
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    let mounted = true;
+    if (!currentUser?.id) {
+      setUserOnboardingStatus('done');
+      return;
+    }
+    setUserOnboardingStatus('checking');
+    const key = `${STORAGE_KEYS.INTRO_COMPLETED}:${currentUser.id}`;
+    Storage.getItem(key)
+      .then((seen) => {
+        if (mounted) setUserOnboardingStatus(seen === 'true' ? 'done' : 'pending');
+      })
+      .catch(() => {
+        if (mounted) setUserOnboardingStatus('done');
+      });
+    return () => { mounted = false; };
+  }, [currentUser?.id]);
+
   const finishIntro = async () => {
     try {
       await Storage.setItem(STORAGE_KEYS.INTRO_COMPLETED, 'true');
@@ -729,13 +751,33 @@ function IntroGate({
     }
   };
 
-  // Si l'utilisateur est connecté (session restaurée ou login réussi), aller directement à l'application
+  const finishUserOnboarding = async () => {
+    if (currentUser?.id) {
+      try {
+        await Storage.setItem(`${STORAGE_KEYS.INTRO_COMPLETED}:${currentUser.id}`, 'true');
+      } catch {
+        // Ne pas bloquer l'accès à l'app si le stockage échoue
+      }
+    }
+    setUserOnboardingStatus('done');
+  };
+
+  // Si l'utilisateur est connecté, afficher l'onboarding une seule fois pour chaque compte
   if (currentUser) {
+    if (userOnboardingStatus === 'checking') return null;
+    if (userOnboardingStatus === 'pending') {
+      return (
+        <OnboardingScreen
+          onNavigate={() => { void finishUserOnboarding(); }}
+        />
+      );
+    }
     return (
       <MainContent
         currentUser={currentUser}
         onUpdateUser={onAuthSuccess}
         onOpenAuth={() => setScreen('auth')}
+        onReplayOnboarding={() => setUserOnboardingStatus('pending')}
         onLogout={() => {
           onLogout();
           setScreen('auth');

@@ -600,5 +600,19 @@
   "onbPlanNoteTitle": "Zéro prise de tête",
   "onbPlanNoteDesc": "Horaires, budget total et déplacements calculés pour vous.",
   "onbStartBtn": "Commencer l'aventure",
-  "onbSkip": "Passer"
+  "onbSkip": "Passer",
+  "privacyTitle": "Confidentialité & Données",
+  "privacySubtitle": "Comment WIN protège vos informations personnelles.",
+  "privacyDataTitle": "Données collectées",
+  "privacyDataDesc": "Nom, email, ville choisie, favoris, avis, tampons fidélité et offres WIN FLASH réclamées.",
+  "privacyGpsTitle": "Localisation GPS",
+  "privacyGpsDesc": "Utilisée uniquement pour afficher les activités proches et calculer les distances. Jamais revendue à des tiers.",
+  "privacyCameraTitle": "Caméra (Scan QR)",
+  "privacyCameraDesc": "Utilisée uniquement lorsque vous ouvrez le scanner pour valider un QR Comptoir WIN. Aucune image n'est enregistrée.",
+  "privacyNotifTitle": "Notifications",
+  "privacyNotifDesc": "Désactivables à tout moment depuis les réglages de votre profil.",
+  "privacyRightsTitle": "Vos droits",
+  "privacyRightsDesc": "Vous pouvez modifier vos informations à tout moment ou demander la suppression de votre compte et de vos données.",
+  "privacyClose": "Compris",
+  "recommendationShortSub": "Budget, ambiance & temps · en 10 s"
 }

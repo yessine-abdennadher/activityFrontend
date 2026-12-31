@@ -600,5 +600,19 @@
   "onbPlanNoteTitle": "بدون أي تعقيد",
   "onbPlanNoteDesc": "الأوقات، الميزانية والتنقلات محسوبة تلقائياً.",
   "onbStartBtn": "ابدأ الآن",
-  "onbSkip": "تخطي"
+  "onbSkip": "تخطي",
+  "privacyTitle": "الخصوصية وحماية البيانات",
+  "privacySubtitle": "كيف يحمي WIN بياناتك الشخصية.",
+  "privacyDataTitle": "البيانات التي نجمعها",
+  "privacyDataDesc": "الاسم، البريد الإلكتروني، المدينة المختارة، المفضلة، التقييمات، أختام الولاء وعروض WIN FLASH.",
+  "privacyGpsTitle": "الموقع الجغرافي (GPS)",
+  "privacyGpsDesc": "يُستخدم فقط لعرض الأماكن القريبة وحساب المسافات. لا يتم بيعه لأي طرف ثالث.",
+  "privacyCameraTitle": "الكاميرا (مسح QR)",
+  "privacyCameraDesc": "تُستخدم فقط عند فتح الماسح لتأكيد رمز QR الخاص بالمكان. لا يتم حفظ أي صور.",
+  "privacyNotifTitle": "الإشعارات",
+  "privacyNotifDesc": "يمكنك إيقافها في أي وقت من إعدادات حسابك.",
+  "privacyRightsTitle": "حقوقك",
+  "privacyRightsDesc": "يمكنك تعديل بياناتك في أي وقت أو طلب حذف حسابك وجميع بياناتك.",
+  "privacyClose": "مفهوم",
+  "recommendationShortSub": "الميزانية، الأجواء والوقت · في 10 ثوانٍ"
 }

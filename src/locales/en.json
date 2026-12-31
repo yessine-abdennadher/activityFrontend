@@ -600,5 +600,19 @@
   "onbPlanNoteTitle": "Stress-free outings",
   "onbPlanNoteDesc": "Hours, total budget and travel time calculated automatically.",
   "onbStartBtn": "Get started",
-  "onbSkip": "Skip"
+  "onbSkip": "Skip",
+  "privacyTitle": "Privacy & Data",
+  "privacySubtitle": "How WIN protects your personal information.",
+  "privacyDataTitle": "Data we collect",
+  "privacyDataDesc": "Name, email, selected city, favorites, reviews, loyalty stamps and claimed WIN FLASH offers.",
+  "privacyGpsTitle": "GPS Location",
+  "privacyGpsDesc": "Used only to show nearby venues and calculate distances. Never sold to third parties.",
+  "privacyCameraTitle": "Camera (QR Scan)",
+  "privacyCameraDesc": "Used only when you open the scanner to validate a WIN counter QR code. No images are stored.",
+  "privacyNotifTitle": "Notifications",
+  "privacyNotifDesc": "Can be disabled anytime from your profile settings.",
+  "privacyRightsTitle": "Your rights",
+  "privacyRightsDesc": "You can edit your profile anytime or request deletion of your account and data.",
+  "privacyClose": "Got it",
+  "recommendationShortSub": "Budget, vibe & time · in 10 s"
 }
