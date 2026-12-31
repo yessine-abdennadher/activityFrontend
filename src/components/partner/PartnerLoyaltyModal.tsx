@@ -15,7 +15,8 @@ import type { LoyaltyProgramConfig, PartnerActivityItem } from '../../types';
 import { ScrollableModal } from '../ui/ScrollableModal';
 import { PartnerVenuePickerBanner } from './shared/PartnerVenuePickerBanner';
 import { LoyaltyVipCardVisual } from '../activity/LoyaltyVipCardVisual';
-import { LoyaltyQrScannerBox } from './loyalty/LoyaltyQrScannerBox';
+import { PartnerVenueQrModal } from './PartnerVenueQrModal';
+import { useTranslation } from '../../hooks/useTranslation';
 import { partnerStampCustomerCard } from '../../services/loyaltyService';
 
 const STAMPS_OPTIONS = [3, 5, 8, 10];
@@ -42,6 +43,7 @@ export const PartnerLoyaltyModal: React.FC<PartnerLoyaltyModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'stamp' | 'config'>('config');
 
   // Onglet Configuration
@@ -249,55 +251,32 @@ export const PartnerLoyaltyModal: React.FC<PartnerLoyaltyModalProps> = ({
                 ]}
               >
                 <Text style={[styles.stampGuideTitle, { color: theme.textMain }]}>
-                  Scanner le Digital Pass du client
+                  {t('venueQrTitle')}
                 </Text>
                 <Text style={[styles.stampGuideSub, { color: theme.textMuted }]}>
-                  Le client retourne son Digital Pass pour afficher son QR Code. Scannez-le en moins d'une seconde.
+                  {t('venueQrSubtitle')}
                 </Text>
               </View>
 
-              {showScanner ? (
-                <LoyaltyQrScannerBox
+              <TouchableOpacity
+                style={[styles.stampActionBtn, { backgroundColor: theme.primary }]}
+                onPress={() => setShowScanner(true)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="qr-code" size={20} color="#FFFFFF" />
+                <Text style={styles.stampActionBtnText}>{t('venueQrOpenBtn')}</Text>
+              </TouchableOpacity>
+
+              {targetActivity.id ? (
+                <PartnerVenueQrModal
+                  visible={showScanner}
+                  activityId={targetActivity.id}
+                  activityName={targetActivity.name}
+                  onClose={() => setShowScanner(false)}
                   theme={theme}
                   isDark={isDark}
-                  onCloseScanner={() => setShowScanner(false)}
-                  onScanSuccess={(rawData) => {
-                    handleStampOrRedeemCustomer(scanMode, rawData);
-                  }}
                 />
-              ) : (
-                <View style={styles.stampActionsRow}>
-                  <TouchableOpacity
-                    style={[styles.stampActionBtn, { backgroundColor: '#4F46E5' }]}
-                    onPress={() => {
-                      setScanMode('stamp');
-                      setShowScanner(true);
-                    }}
-                    disabled={stampingClient}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="scan-outline" size={20} color="#FFFFFF" />
-                    <Text style={styles.stampActionBtnText}>
-                      Scanner le QR Code (+1 Tampon)
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.redeemActionBtn, { backgroundColor: '#059669' }]}
-                    onPress={() => {
-                      setScanMode('redeem');
-                      setShowScanner(true);
-                    }}
-                    disabled={stampingClient}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="gift-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.stampActionBtnText}>
-                      Scanner pour Offrir la Récompense
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+              ) : null}
 
               {lastStampedResult && (
                 <View

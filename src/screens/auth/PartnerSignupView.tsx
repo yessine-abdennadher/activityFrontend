@@ -5,12 +5,12 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferences } from '../../context/AppPreferencesContext';
+import { useTranslation } from '../../hooks/useTranslation';
 import { WIN_COLORS, WIN_GRADIENTS } from '../../theme';
 import { InlineToast } from '../../components/ui/Toast';
 import { sendPartnerOtp, verifyPartnerOtp } from '../../services/authService';
@@ -31,6 +31,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
   isDark = false,
 }) => {
   const { language, theme } = usePreferences();
+  const { t } = useTranslation();
   const isRTL = language === 'ar';
 
   const [step, setStep] = useState<PartnerStep>('details');
@@ -38,7 +39,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
   const [managerName, setManagerName] = useState('');
   const [establishmentName, setEstablishmentName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [city, setCity] = useState('Sfax');
+  const [city, setCity] = useState('');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
@@ -58,14 +59,14 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
   const handleSendOtp = async () => {
     setError(null);
     setInfoMessage(null);
-    if (!managerName.trim() || !establishmentName.trim() || !whatsapp.trim() || !email.trim().includes('@')) {
-      setError(
-        language === 'ar'
-          ? 'يرجى ملء جميع الحقول المطلوبة.'
-          : language === 'en'
-            ? 'Please fill in all required fields.'
-            : 'Veuillez remplir tous les champs obligatoires.'
-      );
+    if (
+      !managerName.trim() ||
+      !establishmentName.trim() ||
+      !whatsapp.trim() ||
+      !city.trim() ||
+      !email.trim().includes('@')
+    ) {
+      setError(t('authPartnerRequiredFields'));
       return;
     }
 
@@ -75,24 +76,19 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
         managerName: managerName.trim(),
         establishmentName: establishmentName.trim(),
         whatsapp: whatsapp.trim(),
-        city: city.trim() || 'Sfax',
+        city: city.trim(),
         email: email.trim(),
         plan,
       });
       if (res.devOtp) {
         setOtp(res.devOtp);
-        setInfoMessage(`${res.message} [Code démo : ${res.devOtp}]`);
+        setInfoMessage(`${res.message} [${t('authPartnerDemoCodeLabel')} : ${res.devOtp}]`);
       } else {
-        setInfoMessage(
-          res.message ||
-            (language === 'ar'
-              ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني.'
-              : 'Code OTP envoyé par email.')
-        );
+        setInfoMessage(res.message || t('authPartnerOtpSent'));
       }
       setStep('verify');
     } catch (err: any) {
-      setError(err?.message || "Impossible d'envoyer le code OTP.");
+      setError(err?.message || t('authPartnerOtpSendError'));
     } finally {
       setIsLoading(false);
     }
@@ -101,27 +97,15 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
   const handleVerifyAndCreate = async () => {
     setError(null);
     if (otp.trim().length !== 6) {
-      setError(
-        language === 'ar'
-          ? 'يرجى إدخال رمز التحقق المكون من 6 أرقام.'
-          : 'Veuillez saisir le code OTP à 6 chiffres.'
-      );
+      setError(t('authPartnerOtpInvalidLength'));
       return;
     }
     if (!isPasswordSecure) {
-      setError(
-        language === 'ar'
-          ? 'يجب أن تتكون كلمة المرور من 12 حرفاً على الأقل.'
-          : 'Le mot de passe doit contenir au moins 12 caractères.'
-      );
+      setError(t('authPartnerPasswordTooShort'));
       return;
     }
     if (password !== confirmPassword) {
-      setError(
-        language === 'ar'
-          ? 'كلمات المرور غير متطابقة.'
-          : 'Les mots de passe ne correspondent pas.'
-      );
+      setError(t('authPartnerPasswordMismatch'));
       return;
     }
 
@@ -134,47 +118,34 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
       });
       onSuccess(partnerUser);
     } catch (err: any) {
-      setError(err?.message || 'Code OTP invalide ou expiré.');
+      setError(err?.message || t('authPartnerOtpInvalid'));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.cardBg,
+          borderColor: theme.cardBorder,
+          borderTopWidth: isDark ? 1 : 0,
+        },
+      ]}
     >
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.cardBg,
-            borderColor: theme.cardBorder,
-            borderTopWidth: isDark ? 1 : 0,
-          },
-        ]}
-      >
         <View style={styles.headerBlock}>
           <View style={[styles.badgeIcon, { backgroundColor: isDark ? WIN_COLORS.darkSurface : '#E0F2FE' }]}>
             <Ionicons name="business-outline" size={22} color={accentColor} />
           </View>
           <Text style={[styles.title, { color: theme.textMain }]}>
-            {language === 'ar'
-              ? 'حساب شريك تفرهيدة'
-              : language === 'en'
-                ? 'Partner Onboarding'
-                : 'Espace Établissement'}
+            {t('authPartnerTitle')}
           </Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
             {step === 'details'
-              ? language === 'ar'
-                ? 'أنشئ حساب مكانك مع التحقق بالبريد الإلكتروني.'
-                : 'Créez votre compte gérant avec vérification OTP sécurisée.'
-              : language === 'ar'
-                ? `أدخل الرمز المرسل إلى ${email} واختر كلمة المرور.`
-                : `Saisissez le code envoyé à ${email} et votre mot de passe.`}
+              ? t('authPartnerSubtitleDetails')
+              : t('authPartnerSubtitleVerify').replace('{{email}}', email)}
           </Text>
         </View>
 
@@ -216,7 +187,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
             >
               <Ionicons name="person-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder={language === 'ar' ? 'اسم المسؤول' : language === 'en' ? 'Manager full name' : 'Nom du gérant'}
+                placeholder={t('authPartnerManagerPlaceholder')}
                 placeholderTextColor={theme.textSub}
                 value={managerName}
                 onChangeText={setManagerName}
@@ -232,7 +203,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
             >
               <Ionicons name="storefront-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder={language === 'ar' ? 'اسم المكان' : language === 'en' ? 'Establishment name' : "Nom de l'établissement"}
+                placeholder={t('authPartnerEstablishmentPlaceholder')}
                 placeholderTextColor={theme.textSub}
                 value={establishmentName}
                 onChangeText={setEstablishmentName}
@@ -265,7 +236,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
             >
               <Ionicons name="location-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder={language === 'ar' ? 'المدينة' : language === 'en' ? 'City' : 'Ville (ex: Sfax)'}
+                placeholder={t('authPartnerCityPlaceholder')}
                 placeholderTextColor={theme.textSub}
                 value={city}
                 onChangeText={setCity}
@@ -281,7 +252,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
             >
               <Ionicons name="mail-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder={language === 'ar' ? 'البريد المهني' : language === 'en' ? 'Business email' : 'Email professionnel'}
+                placeholder={t('authPartnerEmailPlaceholder')}
                 placeholderTextColor={theme.textSub}
                 value={email}
                 onChangeText={setEmail}
@@ -319,7 +290,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
             >
               <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder={language === 'ar' ? 'كلمة المرور (12 حرفاً)' : 'Mot de passe (12 car. min.)'}
+                placeholder={t('authPartnerPasswordPlaceholder')}
                 placeholderTextColor={theme.textSub}
                 value={password}
                 onChangeText={setPassword}
@@ -353,7 +324,7 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
             >
               <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
               <TextInput
-                placeholder={language === 'ar' ? 'تأكيد كلمة المرور' : 'Confirmer le mot de passe'}
+                placeholder={t('authPartnerConfirmPasswordPlaceholder')}
                 placeholderTextColor={theme.textSub}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -384,16 +355,8 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
             ) : (
               <Text style={styles.submitBtnText}>
                 {step === 'details'
-                  ? language === 'ar'
-                    ? 'إرسال رمز التحقق'
-                    : language === 'en'
-                      ? 'Send OTP code'
-                      : 'Recevoir le code OTP'
-                  : language === 'ar'
-                    ? 'تأكيد وإنشاء الحساب'
-                    : language === 'en'
-                      ? 'Verify & Create'
-                      : 'Valider et créer'}
+                  ? t('authPartnerSendOtp')
+                  : t('authPartnerVerifyCreate')}
               </Text>
             )}
           </LinearGradient>
@@ -401,27 +364,19 @@ export const PartnerSignupView: React.FC<PartnerSignupViewProps> = ({
 
         <TouchableOpacity onPress={onBackToClientSignup} style={styles.footerLinkBtn}>
           <Text style={[styles.footerLinkText, { color: accentColor }]}>
-            {language === 'ar'
-              ? 'العودة إلى حساب الزائر'
-              : language === 'en'
-                ? 'Back to explorer signup'
-                : 'Retour à l’inscription client'}
+            {t('authPartnerBackToClient')}
           </Text>
         </TouchableOpacity>
-      </View>
-    </ScrollView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'flex-end',
-    paddingTop: 20,
-  },
   card: {
-    borderTopLeftRadius: 36,
-    borderTopRightRadius: 36,
+    flexGrow: 1,
+    marginTop: 10,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
     paddingHorizontal: 24,
     paddingTop: 28,
     paddingBottom: 38,

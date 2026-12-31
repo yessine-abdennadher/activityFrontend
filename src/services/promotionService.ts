@@ -138,3 +138,32 @@ export async function getPartnerPromotionStats(id: string) {
     statistics: PromotionStatistics;
   };
 }
+
+export interface ScanVenuePromoResult {
+  success: boolean;
+  requiresCode: boolean;
+  message?: string;
+  claimId?: string;
+  promotionId?: string;
+  promotionTitle?: string;
+  venueName?: string;
+  activityId: string;
+  redeemedAt?: string;
+  status?: string;
+}
+
+/**
+ * Client : Scanne le QR Comptoir du lieu pour consommer son offre WIN FLASH réclamée.
+ */
+export async function scanVenueToRedeemPromoClaim(params: {
+  qrPayload: string;
+  claimId?: string;
+}): Promise<ScanVenuePromoResult> {
+  const res = await fetchWithSessionRefresh(`${getApiBaseUrl()}/promotions/claims/scan-venue`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) throw await parseApiError(res, 'Impossible de valider cette offre avec ce QR Code.');
+  return (await res.json()) as ScanVenuePromoResult;
+}

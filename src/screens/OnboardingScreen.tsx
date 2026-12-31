@@ -46,7 +46,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNavigate }
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
       <View style={styles.onboarding}>
         <Image
-          source={require('../assets/logo.png')}
+          source={require('../assets/logo.webp')}
           style={{ width: 56, height: 56, resizeMode: 'contain', marginBottom: 24 }}
         />
         <View style={[styles.bigIcon, { backgroundColor: theme.bgSecondary }]}>

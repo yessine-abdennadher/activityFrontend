@@ -14,10 +14,13 @@ import type { ThemeColors } from '../../theme/theme';
 import type { LoyaltyProgramConfig } from '../../types';
 import { ScrollableModal } from '../ui/ScrollableModal';
 import { LoyaltyVipCardVisual } from './LoyaltyVipCardVisual';
+import { ClientVenueQrScannerModal } from '../qr/ClientVenueQrScannerModal';
+import { useTranslation } from '../../hooks/useTranslation';
 import {
   fetchUserLoyaltyCard,
   stampLoyaltyCard,
   redeemLoyaltyReward,
+  scanVenueForLoyalty,
 } from '../../services/loyaltyService';
 
 interface ActivityLoyaltyCardProps {
@@ -55,6 +58,8 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
   const [showPinFallback, setShowPinFallback] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [scannerVisible, setScannerVisible] = useState(false);
+  const { t } = useTranslation();
 
   const loadStatus = useCallback(async () => {
     if (!isLoggedIn || isPartnerPreview || !loyaltyProgram?.isActive || !activityId) return;
@@ -124,95 +129,191 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
     }
   };
 
-  const effectiveCode = customerCode || '001';
-  const qrPayload = `https://hamla.tn/pass/${effectiveCode}?venue=${activityId}`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
-    qrPayload
-  )}`;
-
   return (
     <View style={variant === 'banner' ? styles.bannerWrapper : styles.wrapper}>
       {variant === 'banner' ? (
-        /* Bannière Privilège Compacte (1 ligne élégante) */
-        <TouchableOpacity
-          style={[
-            styles.bannerCard,
-            {
-              backgroundColor: isDark ? '#1E1B4B' : '#F5F3FF',
-              borderColor: rewardReady ? '#10B981' : isDark ? '#4338CA' : '#DDD6FE',
-            },
-          ]}
-          onPress={handleActionPress}
-          activeOpacity={0.85}
+        /* Carte Fidélité unifiée (assortie aux onglets Infos & Avis) */
+        <View
+          style={{
+            backgroundColor: theme.cardBg,
+            borderColor: theme.cardBorder,
+            borderWidth: 1,
+            borderRadius: 20,
+            padding: 16,
+            gap: 14,
+          }}
         >
-          <View
-            style={[
-              styles.bannerIconPill,
-              { backgroundColor: rewardReady ? '#059669' : '#6366F1' },
-            ]}
-          >
-            <Ionicons
-              name={rewardReady ? 'gift' : 'sparkles'}
-              size={15}
-              color="#FFFFFF"
-            />
-          </View>
-
-          <View style={styles.bannerTextCol}>
-            <View style={styles.bannerTitleRow}>
-              <Text
-                style={[
-                  styles.bannerTitle,
-                  { color: isDark ? '#F5F3FF' : '#1E1B4B' },
-                ]}
-              >
-                {rewardReady ? 'Cadeau débloqué !' : 'Carte Fidélité WIN'}
-              </Text>
+          {/* En-tête sobre : icône + titre + compteur */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
               <View
-                style={[
-                  styles.bannerBadge,
-                  {
-                    backgroundColor: rewardReady
-                      ? '#D1FAE5'
-                      : isDark
-                      ? '#312E81'
-                      : '#EDE9FE',
-                  },
-                ]}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  backgroundColor: rewardReady ? 'rgba(16, 185, 129, 0.14)' : 'rgba(37, 99, 235, 0.12)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                <Text
-                  style={[
-                    styles.bannerBadgeText,
-                    { color: rewardReady ? '#059669' : '#6366F1' },
-                  ]}
-                >
-                  {rewardReady
-                    ? 'Offert'
-                    : `${stampsCount}/${requiredStamps} tampons`}
+                <Ionicons
+                  name={rewardReady ? 'gift' : 'ribbon'}
+                  size={20}
+                  color={rewardReady ? '#10B981' : theme.primary}
+                />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: theme.textMain }} numberOfLines={1}>
+                  {rewardReady ? 'Récompense débloquée' : 'Carte Fidélité WIN'}
+                </Text>
+                <Text style={{ fontSize: 13, color: theme.textMuted }} numberOfLines={1}>
+                  {rewardLabel}
                 </Text>
               </View>
             </View>
-            <Text
-              style={[
-                styles.bannerSub,
-                { color: isDark ? '#C4B5FD' : '#6B21A8' },
-              ]}
-              numberOfLines={1}
+
+            <View
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                backgroundColor: rewardReady
+                  ? 'rgba(16, 185, 129, 0.14)'
+                  : isDark
+                  ? '#1E293B'
+                  : '#F1F5F9',
+              }}
             >
-              {rewardReady
-                ? rewardLabel
-                : `${rewardLabel} · Touchez pour le Pass`}
-            </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '800',
+                  color: rewardReady ? '#059669' : theme.textMain,
+                }}
+              >
+                {rewardReady ? 'Prête' : `${stampsCount}/${requiredStamps}`}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.bannerActionIcon}>
-            <Ionicons
-              name="qr-code-outline"
-              size={18}
-              color={rewardReady ? '#10B981' : '#6366F1'}
+          {/* Rangée visuelle des tampons */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {Array.from({ length: Math.min(requiredStamps, 10) }).map((_, idx) => {
+              const filled = idx < stampsCount;
+              return (
+                <View
+                  key={`loyalty-dot-${idx}`}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: filled
+                      ? rewardReady
+                        ? '#10B981'
+                        : theme.primary
+                      : isDark
+                      ? '#1E293B'
+                      : '#F1F5F9',
+                    borderWidth: filled ? 0 : 1,
+                    borderColor: theme.cardBorder,
+                  }}
+                >
+                  <Ionicons
+                    name={filled ? 'checkmark' : 'ellipse-outline'}
+                    size={13}
+                    color={filled ? '#FFFFFF' : theme.textMuted}
+                  />
+                </View>
+              );
+            })}
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: rewardReady ? '#10B981' : isDark ? '#1E293B' : '#FEF3C7',
+              }}
+            >
+              <Ionicons
+                name="gift-outline"
+                size={14}
+                color={rewardReady ? '#FFFFFF' : '#D97706'}
+              />
+            </View>
+          </View>
+
+          {/* Barre de progression fine */}
+          <View
+            style={{
+              height: 6,
+              borderRadius: 999,
+              backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                width: `${Math.min(100, Math.round((stampsCount / Math.max(1, requiredStamps)) * 100))}%`,
+                height: '100%',
+                borderRadius: 999,
+                backgroundColor: rewardReady ? '#10B981' : theme.primary,
+              }}
             />
           </View>
-        </TouchableOpacity>
+
+          {/* Actions équilibrées : Scan direct (1 tap) + Voir la carte */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TouchableOpacity
+              style={{
+                flex: 1,
+                height: 46,
+                borderRadius: 999,
+                backgroundColor: rewardReady ? '#10B981' : theme.primary,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+              }}
+              onPress={() => {
+                if (!isLoggedIn && !isPartnerPreview) {
+                  handleActionPress();
+                  return;
+                }
+                setScannerVisible(true);
+              }}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={t('clientScanBtnLoyalty')}
+            >
+              <Ionicons name="scan-outline" size={17} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>
+                {rewardReady ? 'Scanner pour réclamer' : 'Scanner (+1)'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                height: 46,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: theme.cardBorder,
+                paddingHorizontal: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onPress={handleActionPress}
+              activeOpacity={0.8}
+            >
+              <Text style={{ color: theme.textMain, fontSize: 13.5, fontWeight: '700' }}>
+                Détails
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       ) : (
         /* Format Carte Visuelle Complète (UIverse) */
         <>
@@ -263,7 +364,7 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
           loadStatus();
         }}
         title={rewardReady ? 'Réclamer votre Récompense' : 'Mon Pass Fidélité WIN'}
-        subtitle={`Montrez cet écran au caissier de ${activityName} pour valider`}
+        subtitle={`Scannez le QR Comptoir de ${activityName} pour valider`}
         height="76%"
         theme={theme}
         contentContainerStyle={styles.modalContent}
@@ -280,29 +381,20 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
           flippable={false}
         />
 
-        {/* Bloc Code Pass + QR Code */}
-        <View
-          style={[
-            styles.passBox,
-            { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: theme.cardBorder },
-          ]}
+        {/* Action principale : Le CLIENT scanne le QR du lieu */}
+        <TouchableOpacity
+          style={[styles.refreshBtn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
+          onPress={() => {
+            setPassModalVisible(false);
+            setScannerVisible(true);
+          }}
+          activeOpacity={0.85}
         >
-          <View style={styles.qrFrame}>
-            <Image source={{ uri: qrUrl }} style={styles.qrImage} />
-          </View>
-
-          <Text style={[styles.codeOverline, { color: theme.textMuted }]}>
-            CODE PASS CLIENT À COMMUNIQUER
+          <Ionicons name="scan-outline" size={16} color="#FFFFFF" />
+          <Text style={[styles.refreshBtnText, { color: '#FFFFFF' }]}>
+            {t('clientScanBtnLoyalty')}
           </Text>
-          <View style={[styles.codePill, { backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF' }]}>
-            <Text style={[styles.codeText, { color: '#4F46E5' }]}>
-              #{customerCode || 'HAMLA'}
-            </Text>
-          </View>
-          <Text style={[styles.passHelp, { color: theme.textMuted }]}>
-            Le commerçant valide directement votre passage depuis son espace partenaire, sans jamais toucher à votre téléphone.
-          </Text>
-        </View>
+        </TouchableOpacity>
 
         {/* Bouton rafraîchir le statut après validation */}
         <TouchableOpacity
@@ -358,6 +450,33 @@ export const ActivityLoyaltyCard: React.FC<ActivityLoyaltyCardProps> = ({
           </View>
         )}
       </ScrollableModal>
+      <ClientVenueQrScannerModal
+        visible={scannerVisible}
+        onClose={() => setScannerVisible(false)}
+        theme={theme}
+        isDark={isDark}
+        onValidateQr={async (rawQr) => {
+          const res = await scanVenueForLoyalty(rawQr, rewardReady ? 'redeem' : 'stamp');
+          if (res.requiresPin) {
+            setScannerVisible(false);
+            setShowPinFallback(true);
+            setPassModalVisible(true);
+            Alert.alert(t('clientScanTitle'), t('clientScanStaticPinInfo'));
+            return null;
+          }
+          await loadStatus();
+          return {
+            title: res.message,
+            subtitle: res.activityName || activityName,
+            meta: res.validatedAt
+              ? new Date(res.validatedAt).toLocaleTimeString('fr-FR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : undefined,
+          };
+        }}
+      />
     </View>
   );
 };

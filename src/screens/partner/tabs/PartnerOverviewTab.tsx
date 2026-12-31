@@ -15,7 +15,10 @@ import { PartnerQuickActions } from '../../../components/partner/PartnerQuickAct
 import { PartnerOnboardingProgress } from '../../../components/partner/PartnerOnboardingProgress';
 import { PartnerTierStatusCard } from '../../../components/partner/PartnerTierStatusCard';
 import { PartnerLiveControlCard } from '../../../components/partner/PartnerLiveControlCard';
-import { PartnerPromoRedeemModal } from '../../../components/partner/PartnerPromoRedeemModal';
+import { PartnerVenueQrModal } from '../../../components/partner/PartnerVenueQrModal';
+import { PartnerPowerConfirmModal } from '../../../components/partner/PartnerPowerConfirmModal';
+import { getActivityLive } from '../../../services/liveService';
+import { useTranslation } from '../../../hooks/useTranslation';
 import { getPartnerTierTheme, getPremiumCardShadow } from '../../../utils/partnerTierTheme';
 import { WIN_COLORS } from '../../../theme/colors';
 
@@ -63,7 +66,36 @@ export const PartnerOverviewTab: React.FC<PartnerOverviewTabProps> = ({
   const imgUri = activity?.imageUrl || activity?.image;
   const isOnline = Boolean(activity?.isApproved);
   const tierTheme = getPartnerTierTheme(effectiveTier, isDark);
-  const [redeemModalVisible, setRedeemModalVisible] = React.useState(false);
+  const { t } = useTranslation();
+  const [venueQrModalVisible, setVenueQrModalVisible] = React.useState(false);
+  const [powerConfirmState, setPowerConfirmState] = React.useState<{
+    visible: boolean;
+    suggestedStatus: 'on' | 'off';
+    overrideCount: number;
+  }>({ visible: false, suggestedStatus: 'on', overrideCount: 2 });
+
+  React.useEffect(() => {
+    let active = true;
+    if (!activity?.id) return;
+    getActivityLive(activity.id)
+      .then((live) => {
+        if (!active) return;
+        const eff = live?.effectivePower;
+        if (eff?.partnerNeedsConfirm && (eff.status === 'on' || eff.status === 'off')) {
+          setPowerConfirmState({
+            visible: true,
+            suggestedStatus: eff.status,
+            overrideCount: eff.overrideCount || 2,
+          });
+        }
+      })
+      .catch(() => {
+        // Silent if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [activity?.id]);
 
   return (
     <ScrollView
@@ -108,49 +140,67 @@ export const PartnerOverviewTab: React.FC<PartnerOverviewTabProps> = ({
             isDark={isDark}
             onCreateFlashPromo={onPromoPress}
           />
-          {isProPartner ? (
-            <TouchableOpacity
-              style={[
-                styles.pushCampaignBanner,
-                {
-                  backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
-                  borderColor: theme.cardBorder,
-                  marginBottom: 0,
-                },
-                getPremiumCardShadow(isDark),
-              ]}
-              onPress={() => setRedeemModalVisible(true)}
-              activeOpacity={0.85}
-            >
-              <View style={[styles.pushBannerIconBox, { backgroundColor: '#10B981' }]}>
-                <Ionicons name="qr-code-outline" size={18} color={WIN_COLORS.white} />
-              </View>
-              <View style={styles.pushBannerContent}>
-                <Text
-                  style={[
-                    styles.pushBannerTitle,
-                    { color: isDark ? WIN_COLORS.white : WIN_COLORS.slate900 },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Valider un code WIN FLASH
-                </Text>
-                <Text style={{ fontSize: 12, color: theme.textMuted }} numberOfLines={1}>
-                  Scanner un QR Code ou saisir WIN-XXXXXX
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity
+            style={[
+              styles.pushCampaignBanner,
+              {
+                backgroundColor: isDark ? WIN_COLORS.darkSurface : WIN_COLORS.white,
+                borderColor: theme.cardBorder,
+                marginBottom: 0,
+              },
+              getPremiumCardShadow(isDark),
+            ]}
+            onPress={() => setVenueQrModalVisible(true)}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.pushBannerIconBox, { backgroundColor: WIN_COLORS.blue }]}>
+              <Ionicons name="qr-code" size={18} color={WIN_COLORS.white} />
+            </View>
+            <View style={styles.pushBannerContent}>
+              <Text
+                style={[
+                  styles.pushBannerTitle,
+                  { color: isDark ? WIN_COLORS.white : WIN_COLORS.slate900 },
+                ]}
+                numberOfLines={1}
+              >
+                {t('venueQrOpenBtn')}
+              </Text>
+              <Text style={{ fontSize: 12, color: theme.textMuted }} numberOfLines={1}>
+                {t('venueQrOpenSub')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
+          </TouchableOpacity>
         </View>
       ) : null}
 
-      <PartnerPromoRedeemModal
-        visible={redeemModalVisible}
-        onClose={() => setRedeemModalVisible(false)}
-        theme={theme}
-        isDark={isDark}
-      />
+      {activity?.id ? (
+        <PartnerVenueQrModal
+          visible={venueQrModalVisible}
+          activityId={activity.id}
+          activityName={activity.name}
+          onClose={() => setVenueQrModalVisible(false)}
+          theme={theme}
+          isDark={isDark}
+        />
+      ) : null}
+
+      {activity?.id ? (
+        <PartnerPowerConfirmModal
+          visible={powerConfirmState.visible}
+          activityId={activity.id}
+          activityName={activity.name || 'Mon établissement'}
+          suggestedStatus={powerConfirmState.suggestedStatus}
+          overrideCount={powerConfirmState.overrideCount}
+          onClose={() => setPowerConfirmState((prev) => ({ ...prev, visible: false }))}
+          onConfirmed={() => {
+            onRefresh();
+          }}
+          theme={theme}
+          isDark={isDark}
+        />
+      ) : null}
 
       {/* 2b. Bannière Campagne Push Ciblée (2/mois Pro, 10/mois Premium) */}
       <TouchableOpacity

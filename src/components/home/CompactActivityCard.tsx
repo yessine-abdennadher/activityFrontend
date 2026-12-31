@@ -37,7 +37,20 @@ export const CompactActivityCard: React.FC<CompactActivityCardProps> = ({
   width = DEFAULT_COMPACT_CARD_WIDTH,
   showDistance = false,
 }) => {
-  const { language } = usePreferences();
+  const { language, electricityAlertActive } = usePreferences();
+
+  const powerStatus: 'on' | 'off' | null = (() => {
+    if (!electricityAlertActive) return null;
+    const livePower = (activity as any)?.liveStatus?.power?.status;
+    if (livePower === 'on' || livePower === 'off') return livePower;
+    if (activity.powerBackupMode === true || activity.hasPowerBackup === true) return 'on';
+    const yes = activity.powerReports?.yesVotes || 0;
+    const no = activity.powerReports?.noVotes || 0;
+    if (yes + no === 0) return null;
+    if (no > yes) return 'off';
+    if (yes > no) return 'on';
+    return null;
+  })();
 
   const localizedName = getActivityLocalizedText(activity, 'name', language as any);
 
@@ -94,6 +107,34 @@ export const CompactActivityCard: React.FC<CompactActivityCardProps> = ({
         locations={[0, 0.35, 0.7, 1]}
         style={StyleSheet.absoluteFill}
       />
+
+      {/* Premium Glowing Power Status Badge top-left (only when alert mode active & known) */}
+      {powerStatus && (
+        <View
+          style={[
+            styles.powerHalo,
+            powerStatus === 'off' ? styles.powerHaloOff : styles.powerHaloOn,
+          ]}
+          accessibilityLabel={powerStatus === 'off' ? 'Coupure de courant' : 'Courant disponible'}
+        >
+          <LinearGradient
+            colors={
+              powerStatus === 'off'
+                ? ['#FB7185', '#DC2626']
+                : ['#FDE047', '#F59E0B']
+            }
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.powerCore}
+          >
+            <Ionicons
+              name={powerStatus === 'off' ? 'flash-off' : 'bulb'}
+              size={14}
+              color="#FFFFFF"
+            />
+          </LinearGradient>
+        </View>
+      )}
 
       {/* Floating Heart Button (Coeur) top-right */}
       <TouchableOpacity
@@ -168,6 +209,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.25)',
     zIndex: 10,
+  },
+  powerHalo: {
+    position: 'absolute',
+    top: 9,
+    left: 9,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    zIndex: 10,
+  },
+  powerHaloOn: {
+    backgroundColor: 'rgba(245, 158, 11, 0.28)',
+    borderColor: 'rgba(253, 224, 71, 0.65)',
+    shadowColor: '#F59E0B',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.75,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  powerHaloOff: {
+    backgroundColor: 'rgba(239, 68, 68, 0.26)',
+    borderColor: 'rgba(251, 113, 133, 0.65)',
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.65,
+    shadowRadius: 7,
+    elevation: 5,
+  },
+  powerCore: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bottomOverlay: {
     position: 'absolute',

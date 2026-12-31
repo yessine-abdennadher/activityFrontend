@@ -72,6 +72,9 @@ export interface Activity {
   promotion?: ActivityPromotion;
   loyaltyProgram?: LoyaltyProgramConfig;
   powerReports?: PowerCommunityReports;
+  liveStatus?: {
+    power?: { status?: 'on' | 'off' | 'unknown' };
+  };
   partnerTier?: PartnerTier;
   menuImageUrl?: string;
   menuUrl?: string;
@@ -216,6 +219,9 @@ export interface AuthUser {
   role: UserRole;
   userType: UserType;
   partnerTier?: PartnerTier;
+  partnerVerificationStatus?: 'pending' | 'verified' | 'rejected';
+  partnerVerifiedAt?: string | null;
+  isEmailVerified?: boolean;
   establishmentName?: string;
   subscriptionStatus?: string;
   subscriptionExpiresAt?: string;

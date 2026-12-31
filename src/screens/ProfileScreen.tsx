@@ -7,7 +7,10 @@ import {
   Image,
   TouchableOpacity,
   Switch,
+  Platform,
+  StatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePreferences } from '../context/AppPreferencesContext';
@@ -45,6 +48,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 }) => {
   const { isDark, theme, toggleDarkMode, language, setLanguage, palette } = usePreferences();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0);
   const isRTL = language === 'ar';
 
   const [avatarPickerVisible, setAvatarPickerVisible] = useState(false);
@@ -121,7 +126,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           colors={theme.headerGradient}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.profileHero}
+          style={[styles.profileHero, { paddingTop: topInset + 20 }]}
         >
           <TouchableOpacity
             style={styles.avatarPickerTrigger}

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Alert, SafeAreaView, StatusBar, Platform } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { AccessibilityInfo, Animated, ScrollView, StyleSheet, View, Alert, StatusBar, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
 import { makeRedirectUri } from 'expo-auth-session';
@@ -33,10 +34,47 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onBack,
 }) => {
   const { isDark, theme } = usePreferences();
+  const insets = useSafeAreaInsets();
   const toast = useToast();
   const { t } = useTranslation();
+  const topInset = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 0);
 
   const [mode, setMode] = useState<'welcome' | 'login' | 'signup' | 'forgot' | 'partner-signup'>(initialMode);
+  const modeProgress = useRef(new Animated.Value(initialMode === 'welcome' ? 0 : 1)).current;
+  const formEnter = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    let active = true;
+    const target = mode === 'welcome' ? 0 : 1;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduce) => {
+        if (!active) return;
+        if (reduce) {
+          modeProgress.setValue(target);
+          formEnter.setValue(1);
+          return;
+        }
+        Animated.spring(modeProgress, {
+          toValue: target,
+          tension: 65,
+          friction: 10,
+          useNativeDriver: true,
+        }).start();
+        formEnter.setValue(0);
+        Animated.timing(formEnter, {
+          toValue: 1,
+          duration: 280,
+          useNativeDriver: true,
+        }).start();
+      })
+      .catch(() => {
+        modeProgress.setValue(target);
+        formEnter.setValue(1);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, modeProgress, formEnter]);
 
   // Form states
   const [fullName, setFullName] = useState('');
@@ -162,7 +200,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           ? 'Connexion réussie ! Bienvenue sur Tfarhida.'
           : 'Compte créé avec succès !';
       setAuthSuccess(successMsg);
-      toast.success(successMsg, 'Succès 🎉');
+      toast.success(successMsg, 'Succès ');
 
       if (onSuccess) {
         onSuccess(authenticatedUser);
@@ -220,19 +258,34 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {/* Modern Pastel Wave Background */}
       <AuthBackground isDark={isDark} />
 
-      <SafeAreaView style={styles.safeArea}>
-        {/* Top Header with Back Button (shown on login & signup, or welcome if onBack provided) */}
-        {(mode !== 'welcome' || !!onBack) && (
-          <AuthHeader
-            onBack={mode !== 'welcome' ? handleHeaderBack : onBack}
-            backLabel={mode !== 'welcome' ? 'Back' : 'Retour'}
-            isDark={isDark}
-          />
-        )}
+      <View style={[styles.safeArea, { paddingTop: topInset, paddingBottom: insets.bottom }]}>
+        {/* Fixed compact top controls (Back + Language) */}
+        <AuthHeader
+          onBack={mode !== 'welcome' ? handleHeaderBack : onBack}
+          backLabel={mode !== 'welcome' ? 'Back' : 'Retour'}
+          isDark={isDark}
+          variant="controlsOnly"
+        />
 
         {/* Dynamic Auth Views */}
-        <View style={styles.content}>
-          {mode === 'welcome' && (
+        {mode === 'welcome' ? (
+          <Animated.View
+            style={[
+              styles.content,
+              styles.welcomeContent,
+              {
+                opacity: formEnter,
+                transform: [
+                  {
+                    translateY: formEnter.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [26, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
             <WelcomeAuthView
               onGoToLogin={() => {
                 setMode('login');
@@ -245,112 +298,147 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               onSkip={onBack}
               isDark={isDark}
             />
-          )}
-
-          {mode === 'login' && (
-            mfaChallenge ? (
-              <AdminMfaChallengeView
-                maskedEmail={mfaChallenge.maskedEmail}
-                code={mfaCode}
-                setCode={setMfaCode}
-                error={authError}
-                isLoading={isLoading}
-                isDark={isDark}
-                title={t('adminMfaTitle')}
-                instructions={t('adminMfaInstructions')}
-                codeLabel={t('adminMfaCodeLabel')}
-                verifyLabel={t('adminMfaVerify')}
-                backLabel={t('adminMfaBack')}
-                onVerify={handleVerifyAdminMfa}
-                onBack={handleHeaderBack}
-              />
-            ) : <LoginView
-              email={email}
-              setEmail={setEmail}
-              password={password}
-              setPassword={setPassword}
-              onSubmit={handleEmailAuth}
-              isLoading={isLoading}
-              onGooglePress={handleGoogleSignInPress}
-              googleLoading={googleLoading}
-              onSwitchToSignup={() => {
-                setMode('signup');
-                setAuthError(null);
-              }}
-              onForgotPassword={() => {
-                setMode('forgot');
-                setAuthError(null);
-                setAuthSuccess(null);
-              }}
-              authError={authError}
-              authSuccess={authSuccess}
-              onClearError={() => setAuthError(null)}
+          </Animated.View>
+        ) : (
+          <View style={styles.content}>
+            {/* Fixed logo above the scrollable form card */}
+            <AuthHeader
               isDark={isDark}
+              variant="logoOnly"
+              logoProgress={modeProgress}
             />
-          )}
 
-          {mode === 'forgot' && (
-            <ForgotPasswordView
-              initialEmail={email}
-              isDark={isDark}
-              onBackToLogin={() => {
-                setMode('login');
-                setAuthError(null);
-              }}
-              onSuccessBackToLogin={(usedEmail, message) => {
-                setEmail(usedEmail);
-                setPassword('');
-                setAuthError(null);
-                setAuthSuccess(message);
-                setMode('login');
-              }}
-            />
-          )}
+            <ScrollView
+              style={styles.content}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+              overScrollMode="never"
+            >
+              <Animated.View
+              style={[
+                styles.cardHost,
+                {
+                  opacity: formEnter,
+                  transform: [
+                    {
+                      translateY: formEnter.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [26, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              {mode === 'login' && (
+                mfaChallenge ? (
+                  <AdminMfaChallengeView
+                    maskedEmail={mfaChallenge.maskedEmail}
+                    code={mfaCode}
+                    setCode={setMfaCode}
+                    error={authError}
+                    isLoading={isLoading}
+                    isDark={isDark}
+                    title={t('adminMfaTitle')}
+                    instructions={t('adminMfaInstructions')}
+                    codeLabel={t('adminMfaCodeLabel')}
+                    verifyLabel={t('adminMfaVerify')}
+                    backLabel={t('adminMfaBack')}
+                    onVerify={handleVerifyAdminMfa}
+                    onBack={handleHeaderBack}
+                  />
+                ) : <LoginView
+                  email={email}
+                  setEmail={setEmail}
+                  password={password}
+                  setPassword={setPassword}
+                  onSubmit={handleEmailAuth}
+                  isLoading={isLoading}
+                  onGooglePress={handleGoogleSignInPress}
+                  googleLoading={googleLoading}
+                  onSwitchToSignup={() => {
+                    setMode('signup');
+                    setAuthError(null);
+                  }}
+                  onForgotPassword={() => {
+                    setMode('forgot');
+                    setAuthError(null);
+                    setAuthSuccess(null);
+                  }}
+                  authError={authError}
+                  authSuccess={authSuccess}
+                  onClearError={() => setAuthError(null)}
+                  isDark={isDark}
+                />
+              )}
 
-          {mode === 'signup' && (
-            <SignupView
-              fullName={fullName}
-              setFullName={setFullName}
-              email={email}
-              setEmail={setEmail}
-              password={password}
-              setPassword={setPassword}
-              confirmPassword={confirmPassword}
-              setConfirmPassword={setConfirmPassword}
-              onSubmit={handleEmailAuth}
-              isLoading={isLoading}
-              onGooglePress={handleGoogleSignInPress}
-              googleLoading={googleLoading}
-              onSwitchToLogin={() => {
-                setMode('login');
-                setAuthError(null);
-              }}
-              onSwitchToPartnerSignup={() => {
-                setMode('partner-signup');
-                setAuthError(null);
-              }}
-              authError={authError}
-              authSuccess={authSuccess}
-              onClearError={() => setAuthError(null)}
-              isDark={isDark}
-            />
-          )}
+              {mode === 'forgot' && (
+                <ForgotPasswordView
+                  initialEmail={email}
+                  isDark={isDark}
+                  onBackToLogin={() => {
+                    setMode('login');
+                    setAuthError(null);
+                  }}
+                  onSuccessBackToLogin={(usedEmail, message) => {
+                    setEmail(usedEmail);
+                    setPassword('');
+                    setAuthError(null);
+                    setAuthSuccess(message);
+                    setMode('login');
+                  }}
+                />
+              )}
 
-          {mode === 'partner-signup' && (
-            <PartnerSignupView
-              isDark={isDark}
-              onBackToClientSignup={() => {
-                setMode('signup');
-                setAuthError(null);
-              }}
-              onSuccess={(partnerUser) => {
-                toast.success(`Bienvenue ${partnerUser.name} !`, 'Espace Partenaire activé');
-                onSuccess?.(partnerUser);
-              }}
-            />
-          )}
-        </View>
-      </SafeAreaView>
+              {mode === 'signup' && (
+                <SignupView
+                  fullName={fullName}
+                  setFullName={setFullName}
+                  email={email}
+                  setEmail={setEmail}
+                  password={password}
+                  setPassword={setPassword}
+                  confirmPassword={confirmPassword}
+                  setConfirmPassword={setConfirmPassword}
+                  onSubmit={handleEmailAuth}
+                  isLoading={isLoading}
+                  onGooglePress={handleGoogleSignInPress}
+                  googleLoading={googleLoading}
+                  onSwitchToLogin={() => {
+                    setMode('login');
+                    setAuthError(null);
+                  }}
+                  onSwitchToPartnerSignup={() => {
+                    setMode('partner-signup');
+                    setAuthError(null);
+                  }}
+                  authError={authError}
+                  authSuccess={authSuccess}
+                  onClearError={() => setAuthError(null)}
+                  isDark={isDark}
+                />
+              )}
+
+              {mode === 'partner-signup' && (
+                <PartnerSignupView
+                  isDark={isDark}
+                  onBackToClientSignup={() => {
+                    setMode('signup');
+                    setAuthError(null);
+                  }}
+                  onSuccess={(partnerUser) => {
+                    toast.success(`Bienvenue ${partnerUser.name} !`, 'Espace Partenaire activé');
+                    onSuccess?.(partnerUser);
+                  }}
+                />
+              )}
+            </Animated.View>
+            </ScrollView>
+          </View>
+        )}
+      </View>
 
     </View>
   );
@@ -367,5 +455,14 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  welcomeContent: {
+    paddingTop: 56,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  cardHost: {
+    flexGrow: 1,
   },
 });

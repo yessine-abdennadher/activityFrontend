@@ -2,7 +2,7 @@ import { PowerCommunityReports } from '../types';
 import { reportActivityPowerStatus as apiReportPowerStatus } from './activityService';
 
 export interface PowerStatusInfo {
-  type: 'on' | 'off' | 'partner_on' | 'partner_off';
+  type: 'on' | 'off' | 'partner_on' | 'partner_off' | 'unknown';
   title: string;
   subtitle: string;
   bgColor: string;
@@ -32,7 +32,7 @@ export const powerReportService = {
         const percent = Math.round((yesVotes / totalVotes) * 100);
         return {
           type: 'on',
-          title: language === 'ar' ? 'إنارة مؤكدة من الزوار 💡' : 'Lumière confirmée allumée 💡',
+          title: language === 'ar' ? 'إنارة مؤكدة من الزوار' : 'Lumière confirmée allumée',
           subtitle:
             language === 'ar'
               ? `${yesVotes} شخص أكدوا وجود الكهرباء (${percent}%)`
@@ -45,7 +45,7 @@ export const powerReportService = {
         const percent = Math.round((noVotes / totalVotes) * 100);
         return {
           type: 'off',
-          title: language === 'ar' ? 'انقطاع تيار مبلّغ عنه 🔌' : 'Coupure de courant signalée 🔌',
+          title: language === 'ar' ? 'انقطاع تيار مبلّغ عنه' : 'Coupure de courant signalée',
           subtitle:
             language === 'ar'
               ? `${noVotes} شخص أبلغوا عن انقطاع (${percent}%)`
@@ -57,24 +57,54 @@ export const powerReportService = {
       }
     }
 
-    // Aucun vote pour le moment : se base sur la déclaration partenaire
-    const partnerOn = partnerPowerBackupMode !== false;
+    // Aucun vote pour le moment : se base strictement sur la déclaration partenaire
+    if (partnerPowerBackupMode === true) {
+      return {
+        type: 'partner_on',
+        title:
+          language === 'ar'
+            ? 'المحل مجهز بمولد كهربائي'
+            : 'Lumière garantie par l’établissement',
+        subtitle:
+          language === 'ar'
+            ? 'في انتظار تأكيد أول زائر على عين المكان'
+            : 'En attente du premier signalement des visiteurs sur place',
+        bgColor: isDark ? '#451A03' : '#FEF3C7',
+        borderColor: '#F59E0B',
+        textColor: '#B45309',
+      };
+    }
+
+    if (partnerPowerBackupMode === false) {
+      return {
+        type: 'partner_off',
+        title:
+          language === 'ar'
+            ? 'إنارة غير متوفرة حالياً'
+            : 'Mode lumière non garanti',
+        subtitle:
+          language === 'ar'
+            ? 'في انتظار تأكيد أول زائر على عين المكان'
+            : 'En attente du premier signalement des visiteurs sur place',
+        bgColor: isDark ? '#1E293B' : '#F1F5F9',
+        borderColor: '#94A3B8',
+        textColor: '#64748B',
+      };
+    }
+
     return {
-      type: partnerOn ? 'partner_on' : 'partner_off',
-      title: partnerOn
-        ? language === 'ar'
-          ? 'المحل مجهز بمولد كهربائي 💡'
-          : 'Lumière garantie par l’établissement 💡'
-        : language === 'ar'
-        ? 'إنارة غير متوفرة حالياً'
-        : 'Mode lumière non garanti',
+      type: 'unknown',
+      title:
+        language === 'ar'
+          ? 'حالة الكهرباء غير معروفة'
+          : 'État du courant non renseigné',
       subtitle:
         language === 'ar'
-          ? 'في انتظار تأكيد أول زائر على عين المكان'
-          : 'En attente du premier signalement des visiteurs sur place',
-      bgColor: isDark ? (partnerOn ? '#451A03' : '#1E293B') : partnerOn ? '#FEF3C7' : '#F1F5F9',
-      borderColor: partnerOn ? '#F59E0B' : '#94A3B8',
-      textColor: partnerOn ? '#B45309' : '#64748B',
+          ? 'كن أول من يؤكد حالة الكهرباء في المكان'
+          : 'Soyez le premier à signaler l’état du courant sur place',
+      bgColor: isDark ? '#1E293B' : '#F1F5F9',
+      borderColor: '#94A3B8',
+      textColor: '#64748B',
     };
   },
 

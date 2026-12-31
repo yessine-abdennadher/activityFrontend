@@ -3,13 +3,23 @@ import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import { PowerCommunityReports } from '../../types';
 import { powerReportService } from '../../services/powerReportService';
+import { WIN_COLORS } from '../../theme/colors';
+import { useTranslation } from '../../hooks/useTranslation';
+import type { ThemeColors } from '../../theme/theme';
 
 interface ActivityPowerCommunityReportProps {
   powerReports?: PowerCommunityReports;
   partnerPowerBackupMode?: boolean;
+  livePowerStatus?: 'on' | 'off' | null;
+  effectiveSource?: 'partner' | 'community' | 'community_override' | null;
+  contestedBy?: number;
+  overrideCount?: number;
+  areaOutage?: { active: boolean; nearbyCount: number; radiusMeters: number };
+  hasPowerBackup?: boolean;
   isDark: boolean;
   language: string;
   isLoggedIn: boolean;
+  theme?: ThemeColors;
   onVote: (hasPower: boolean) => void;
   votingLoading?: boolean;
 }
@@ -17,18 +27,25 @@ interface ActivityPowerCommunityReportProps {
 export const ActivityPowerCommunityReport: React.FC<ActivityPowerCommunityReportProps> = ({
   powerReports,
   partnerPowerBackupMode,
+  livePowerStatus = null,
+  effectiveSource = null,
+  contestedBy = 0,
+  overrideCount = 0,
+  areaOutage,
+  hasPowerBackup = false,
   isDark,
   language,
-  isLoggedIn,
+  theme,
   onVote,
   votingLoading = false,
 }) => {
+  const { t } = useTranslation();
+  const isArabic = language === 'ar';
   const yesVotes = powerReports?.yesVotes || 0;
   const noVotes = powerReports?.noVotes || 0;
   const totalVotes = yesVotes + noVotes;
   const userVote = powerReports?.userVote;
 
-  // Calcul du statut délégué au powerReportService
   const statusInfo = useMemo(
     () =>
       powerReportService.calculateStatusInfo(
@@ -40,131 +57,245 @@ export const ActivityPowerCommunityReport: React.FC<ActivityPowerCommunityReport
     [powerReports, partnerPowerBackupMode, isDark, language]
   );
 
-  // Temps écoulé délégué au powerReportService
   const lastUpdatedText = useMemo(
     () => powerReportService.formatLastReportTime(powerReports?.lastReportAt, language),
     [powerReports?.lastReportAt, language]
   );
+
+  const isPowerOff =
+    livePowerStatus === 'off' ? true : livePowerStatus === 'on' ? false : statusInfo.type === 'off';
+
+  const yesPercent = totalVotes > 0 ? Math.round((yesVotes / totalVotes) * 100) : 0;
+  const noPercent = totalVotes > 0 ? 100 - yesPercent : 0;
+
+  const iconHaloBg = isPowerOff
+    ? isDark
+      ? 'rgba(239, 68, 68, 0.20)'
+      : 'rgba(239, 68, 68, 0.12)'
+    : isDark
+    ? 'rgba(245, 158, 11, 0.22)'
+    : 'rgba(245, 158, 11, 0.14)';
+
+  const iconRingColor = isPowerOff
+    ? 'rgba(239, 68, 68, 0.32)'
+    : 'rgba(245, 158, 11, 0.36)';
+
+  const iconColor = isPowerOff ? WIN_COLORS.danger : '#F59E0B';
+  const badgeBg = isDark ? WIN_COLORS.darkSurface : WIN_COLORS.slate100;
+  const textMain = theme?.textMain || (isDark ? WIN_COLORS.white : WIN_COLORS.slate900);
+  const textMuted = theme?.textMuted || (isDark ? WIN_COLORS.slate300 : WIN_COLORS.slate500);
 
   return (
     <View
       style={[
         styles.container,
         {
-          backgroundColor: statusInfo.bgColor,
-          borderColor: statusInfo.borderColor,
+          backgroundColor: theme?.cardBg || (isDark ? WIN_COLORS.darkCard : WIN_COLORS.white),
+          borderColor: isPowerOff
+            ? isDark
+              ? 'rgba(239, 68, 68, 0.45)'
+              : 'rgba(239, 68, 68, 0.28)'
+            : theme?.cardBorder || (isDark ? WIN_COLORS.darkBorder : WIN_COLORS.slate200),
         },
       ]}
     >
-      {/* En-tête : Statut + Horodatage de la dernière modif */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.statusEmoji}>
-            {statusInfo.type === 'off' ? '🔌' : '💡'}
-          </Text>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.statusTitle, { color: statusInfo.textColor }]}>
-              {statusInfo.title}
-            </Text>
-            <Text style={[styles.statusSubtitle, { color: isDark ? '#D1D5DB' : '#6B7280' }]}>
-              {statusInfo.subtitle}
+      {/* En-tête : Icône lumineuse vectorielle + statut + horodatage */}
+      <View style={[styles.headerRow, isArabic && styles.rowReverse]}>
+        <View style={[styles.headerLeft, isArabic && styles.rowReverse]}>
+          <View style={[styles.iconOuterHalo, { backgroundColor: iconHaloBg, borderColor: iconRingColor }]}>
+            <View style={[styles.iconInnerCore, { backgroundColor: isPowerOff ? WIN_COLORS.danger : '#F59E0B' }]}>
+              <Ionicons
+                name={isPowerOff ? 'flash-off' : 'bulb'}
+                size={18}
+                color={WIN_COLORS.white}
+              />
+            </View>
+          </View>
+
+          <View style={styles.titleBlock}>
+            <View style={[styles.titleLine, isArabic && styles.rowReverse]}>
+              <Text style={[styles.statusTitle, { color: textMain }]} numberOfLines={1}>
+                {effectiveSource === 'community_override' && livePowerStatus === 'on'
+                  ? t('powerOverrideTitleOn').replace('{{count}}', String(overrideCount || 2))
+                  : effectiveSource === 'community_override' && livePowerStatus === 'off'
+                  ? t('powerOverrideTitleOff').replace('{{count}}', String(overrideCount || 2))
+                  : livePowerStatus === 'off'
+                  ? isArabic
+                    ? 'انقطاع كهرباء مؤكد'
+                    : 'Coupure confirmée'
+                  : livePowerStatus === 'on'
+                  ? isArabic
+                    ? 'الكهرباء متوفرة'
+                    : 'Courant disponible'
+                  : statusInfo.title}
+              </Text>
+              {livePowerStatus ? (
+                <View style={[styles.confirmedPill, { backgroundColor: isPowerOff ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)' }]}>
+                  <Text style={[styles.confirmedPillText, { color: isPowerOff ? WIN_COLORS.danger : WIN_COLORS.success }]}>
+                    {isArabic ? 'مؤكد' : 'WIN LIVE'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={[styles.statusSubtitle, { color: textMuted }]} numberOfLines={2}>
+              {contestedBy > 0 && livePowerStatus === 'off'
+                ? t('powerContestedHintOn').replace('{{count}}', String(contestedBy))
+                : contestedBy > 0 && livePowerStatus === 'on'
+                ? t('powerContestedHintOff').replace('{{count}}', String(contestedBy))
+                : statusInfo.subtitle}
             </Text>
           </View>
         </View>
 
-        {/* Badge horodatage dernière modification */}
-        <View style={styles.lastUpdateBadge}>
-          <Ionicons name="time-outline" size={12} color="#6B7280" />
-          <Text style={styles.lastUpdateText}>
+        <View style={[styles.lastUpdateBadge, { backgroundColor: badgeBg }]}>
+          <Ionicons name="time-outline" size={12} color={iconColor} />
+          <Text style={[styles.lastUpdateText, { color: textMuted }]}>
             {lastUpdatedText}
           </Text>
         </View>
       </View>
 
-      {/* Barre de proportion des signalements si votes existants */}
+      {/* Avertissement discret de coupure secteur (rayon 500 m) */}
+      {areaOutage?.active && livePowerStatus !== 'on' && (
+        <View
+          style={{
+            flexDirection: isArabic ? 'row-reverse' : 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 12,
+            backgroundColor: hasPowerBackup
+              ? isDark
+                ? 'rgba(16, 185, 129, 0.14)'
+                : 'rgba(16, 185, 129, 0.10)'
+              : isDark
+              ? 'rgba(245, 158, 11, 0.14)'
+              : 'rgba(245, 158, 11, 0.10)',
+            borderWidth: 1,
+            borderColor: hasPowerBackup
+              ? 'rgba(16, 185, 129, 0.30)'
+              : 'rgba(245, 158, 11, 0.32)',
+          }}
+        >
+          <Ionicons
+            name={hasPowerBackup ? 'shield-checkmark-outline' : 'warning-outline'}
+            size={16}
+            color={hasPowerBackup ? WIN_COLORS.success : '#D97706'}
+          />
+          <Text
+            style={{
+              flex: 1,
+              fontSize: 12,
+              fontWeight: '600',
+              lineHeight: 17,
+              color: hasPowerBackup
+                ? isDark
+                  ? '#A7F3D0'
+                  : '#065F46'
+                : isDark
+                ? '#FDE68A'
+                : '#92400E',
+              textAlign: isArabic ? 'right' : 'left',
+            }}
+          >
+            {t(hasPowerBackup ? 'powerAreaOutageWithBackup' : 'powerAreaOutageWarning')
+              .replace('{{count}}', String(areaOutage.nearbyCount))
+              .replace('{{radius}}', String(areaOutage.radiusMeters))}
+          </Text>
+        </View>
+      )}
+
+      {/* Barre de proportion des votes */}
       {totalVotes > 0 && (
-        <View style={styles.progressContainer}>
-          <View style={styles.progressBar}>
-            <View
-              style={[
-                styles.progressYes,
-                { width: `${Math.round((yesVotes / totalVotes) * 100)}%` },
-              ]}
-            />
-            <View
-              style={[
-                styles.progressNo,
-                { width: `${Math.round((noVotes / totalVotes) * 100)}%` },
-              ]}
-            />
+        <View style={styles.progressSection}>
+          <View style={[styles.progressTrack, { backgroundColor: isDark ? '#1E293B' : WIN_COLORS.slate100 }]}>
+            {yesPercent > 0 && (
+              <View style={[styles.progressYes, { width: `${yesPercent}%` }]} />
+            )}
+            {noPercent > 0 && (
+              <View style={[styles.progressNo, { width: `${noPercent}%` }]} />
+            )}
           </View>
-          <View style={styles.progressLabels}>
+          <View style={[styles.progressLabels, isArabic && styles.rowReverse]}>
             <Text style={styles.progressLabelYes}>
-              {yesVotes} {language === 'ar' ? 'نعم' : 'Oui'} ({Math.round((yesVotes / totalVotes) * 100)}%)
+              {yesVotes} {isArabic ? 'نعم' : 'Oui'} · {yesPercent}%
             </Text>
             <Text style={styles.progressLabelNo}>
-              {noVotes} {language === 'ar' ? 'لا' : 'Non'} ({Math.round((noVotes / totalVotes) * 100)}%)
+              {noVotes} {isArabic ? 'لا' : 'Non'} · {noPercent}%
             </Text>
           </View>
         </View>
       )}
 
-      {/* Invitation au vote communautaire */}
+      {/* Sondage communautaire en 1 tap */}
       <View style={styles.voteSection}>
-        <Text style={[styles.votePrompt, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-          {language === 'ar'
-            ? 'هل أنت في المكان ؟ شارك برأيك هل توجد كهرباء الآن :'
-            : 'Êtes-vous sur place ? Signalez l’état réel du courant :'}
+        <Text style={[styles.votePrompt, { color: textMuted }, isArabic && styles.textRight]}>
+          {isArabic
+            ? 'هل أنت في المكان؟ شارك حالة الكهرباء الآن:'
+            : 'Sur place ? Confirmez l’état du courant :'}
         </Text>
 
-        <View style={styles.voteButtonsRow}>
-          {/* Bouton OUI : Il y a de la lumière */}
+        <View style={[styles.voteButtonsRow, isArabic && styles.rowReverse]}>
           <TouchableOpacity
             style={[
               styles.voteBtn,
-              styles.voteBtnYes,
-              userVote === 'yes' && styles.voteBtnYesActive,
+              {
+                backgroundColor:
+                  userVote === 'yes'
+                    ? 'rgba(16, 185, 129, 0.16)'
+                    : isDark
+                    ? WIN_COLORS.darkSurface
+                    : WIN_COLORS.slate50,
+                borderColor: userVote === 'yes' ? WIN_COLORS.success : theme?.cardBorder || WIN_COLORS.slate200,
+              },
             ]}
             onPress={() => onVote(true)}
             disabled={votingLoading}
-            activeOpacity={0.7}
+            activeOpacity={0.8}
           >
             {votingLoading ? (
-              <ActivityIndicator size="small" color="#15803D" />
+              <ActivityIndicator size="small" color={WIN_COLORS.success} />
             ) : (
               <>
-                <Text style={styles.voteBtnEmoji}>💡</Text>
-                <Text style={[styles.voteBtnText, styles.voteBtnTextYes]}>
-                  {language === 'ar' ? 'نعم توجد إنارة' : 'Il y a de la lumière'} ({yesVotes})
+                <Ionicons name="bulb-outline" size={16} color={WIN_COLORS.success} />
+                <Text style={[styles.voteBtnText, { color: isDark ? '#A7F3D0' : '#047857' }]}>
+                  {isArabic ? 'نعم' : 'Courant ON'} ({yesVotes})
                 </Text>
                 {userVote === 'yes' && (
-                  <Ionicons name="checkmark-circle" size={14} color="#15803D" />
+                  <Ionicons name="checkmark-circle" size={15} color={WIN_COLORS.success} />
                 )}
               </>
             )}
           </TouchableOpacity>
 
-          {/* Bouton NON : Pas de lumière */}
           <TouchableOpacity
             style={[
               styles.voteBtn,
-              styles.voteBtnNo,
-              userVote === 'no' && styles.voteBtnNoActive,
+              {
+                backgroundColor:
+                  userVote === 'no'
+                    ? 'rgba(239, 68, 68, 0.16)'
+                    : isDark
+                    ? WIN_COLORS.darkSurface
+                    : WIN_COLORS.slate50,
+                borderColor: userVote === 'no' ? WIN_COLORS.danger : theme?.cardBorder || WIN_COLORS.slate200,
+              },
             ]}
             onPress={() => onVote(false)}
             disabled={votingLoading}
-            activeOpacity={0.7}
+            activeOpacity={0.8}
           >
             {votingLoading ? (
-              <ActivityIndicator size="small" color="#DC2626" />
+              <ActivityIndicator size="small" color={WIN_COLORS.danger} />
             ) : (
               <>
-                <Text style={styles.voteBtnEmoji}>🔌</Text>
-                <Text style={[styles.voteBtnText, styles.voteBtnTextNo]}>
-                  {language === 'ar' ? 'لا، مقطوعة' : 'Coupure de courant'} ({noVotes})
+                <Ionicons name="flash-off-outline" size={16} color={WIN_COLORS.danger} />
+                <Text style={[styles.voteBtnText, { color: isDark ? '#FECACA' : '#B91C1C' }]}>
+                  {isArabic ? 'مقطوعة' : 'Coupure'} ({noVotes})
                 </Text>
                 {userVote === 'no' && (
-                  <Ionicons name="checkmark-circle" size={14} color="#DC2626" />
+                  <Ionicons name="checkmark-circle" size={15} color={WIN_COLORS.danger} />
                 )}
               </>
             )}
@@ -177,143 +308,139 @@ export const ActivityPowerCommunityReport: React.FC<ActivityPowerCommunityReport
 
 const styles = StyleSheet.create({
   container: {
-    borderWidth: 1.5,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 14,
-    shadowColor: '#F59E0B',
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 2,
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 12,
+    gap: 14,
+  },
+  rowReverse: {
+    flexDirection: 'row-reverse',
+  },
+  textRight: {
+    textAlign: 'right',
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     flex: 1,
   },
-  statusEmoji: {
-    fontSize: 26,
+  iconOuterHalo: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconInnerCore: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
   },
   statusTitle: {
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  confirmedPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  confirmedPillText: {
+    fontSize: 10.5,
     fontWeight: '800',
   },
   statusSubtitle: {
-    fontSize: 11,
-    marginTop: 2,
-    lineHeight: 15,
+    fontSize: 12.5,
+    lineHeight: 17,
   },
   lastUpdateBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFFFFF90',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   lastUpdateText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
   },
-  progressContainer: {
-    marginTop: 12,
-    gap: 4,
+  progressSection: {
+    gap: 6,
   },
-  progressBar: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#E2E8F0',
+  progressTrack: {
     flexDirection: 'row',
+    height: 7,
+    borderRadius: 999,
     overflow: 'hidden',
   },
   progressYes: {
     height: '100%',
-    backgroundColor: '#10B981',
+    backgroundColor: WIN_COLORS.success,
   },
   progressNo: {
     height: '100%',
-    backgroundColor: '#EF4444',
+    backgroundColor: WIN_COLORS.danger,
   },
   progressLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   progressLabelYes: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#059669',
+    color: WIN_COLORS.success,
   },
   progressLabelNo: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#DC2626',
+    color: WIN_COLORS.danger,
   },
   voteSection: {
-    marginTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#00000010',
-    paddingTop: 10,
-    gap: 8,
+    gap: 9,
   },
   votePrompt: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   voteButtonsRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
   },
   voteBtn: {
     flex: 1,
+    height: 44,
+    borderRadius: 999,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  voteBtnYes: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#86EFAC',
-  },
-  voteBtnYesActive: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#22C55E',
-    borderWidth: 2,
-  },
-  voteBtnNo: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  voteBtnNoActive: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#EF4444',
-    borderWidth: 2,
-  },
-  voteBtnEmoji: {
-    fontSize: 14,
+    paddingHorizontal: 10,
   },
   voteBtnText: {
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: '800',
-  },
-  voteBtnTextYes: {
-    color: '#15803D',
-  },
-  voteBtnTextNo: {
-    color: '#B91C1C',
   },
 });

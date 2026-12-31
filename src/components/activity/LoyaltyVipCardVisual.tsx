@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
-  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +25,7 @@ interface LoyaltyVipCardVisualProps {
 /**
  * Ticket Digital Pass Privilège fidèle au design UIverse ("DIGITAL PASS")
  * avec effet holographique, découpes de ticket, code-barres, cube isométrique,
- * reflet brillant et retournement 3D (recto tampons / verso QR Code).
+ * reflet brillant et suivi des tampons de fidélité.
  */
 export const LoyaltyVipCardVisual: React.FC<LoyaltyVipCardVisualProps> = ({
   venueName,
@@ -34,7 +33,6 @@ export const LoyaltyVipCardVisual: React.FC<LoyaltyVipCardVisualProps> = ({
   stampsCount,
   requiredStamps,
   customerCode = '001',
-  activityId = 'hamla',
   rewardReady = stampsCount >= requiredStamps,
   flippable = true,
 }) => {
@@ -80,11 +78,6 @@ export const LoyaltyVipCardVisual: React.FC<LoyaltyVipCardVisualProps> = ({
     const yyyy = d.getFullYear();
     return `${dd}/${mm}/${yyyy}`;
   })();
-
-  const qrPayload = `https://hamla.tn/pass/${customerCode}?venue=${activityId}`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(
-    qrPayload
-  )}`;
 
   const WrapperComponent: React.ComponentType<any> = flippable ? TouchableOpacity : View;
 
@@ -159,7 +152,7 @@ export const LoyaltyVipCardVisual: React.FC<LoyaltyVipCardVisualProps> = ({
               <View style={styles.eventTopRow}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.hamlaBrandRow}>
-                    <Text style={styles.eventBold}>HAMLA </Text>
+                    <Text style={styles.eventBold}>WIN </Text>
                     <Text style={styles.eventSub}>PRIVILÈGE</Text>
                   </View>
                   <Text style={styles.venueTitle} numberOfLines={1}>
@@ -216,7 +209,7 @@ export const LoyaltyVipCardVisual: React.FC<LoyaltyVipCardVisualProps> = ({
                 {flippable && (
                   <View style={styles.flipHintRow}>
                     <Ionicons name="sync-outline" size={12} color="#64748B" />
-                    <Text style={styles.flipHintText}>Touchez pour le QR Code</Text>
+                    <Text style={styles.flipHintText}>Touchez pour le n° Pass</Text>
                   </View>
                 )}
               </View>
@@ -263,9 +256,7 @@ export const LoyaltyVipCardVisual: React.FC<LoyaltyVipCardVisualProps> = ({
               </View>
 
               <View style={styles.backContents}>
-                <View style={styles.qrWrapper}>
-                  <Image source={{ uri: qrUrl }} style={styles.qrImg} />
-                </View>
+                <Ionicons name="ribbon-outline" size={40} color="#4F46E5" />
                 <Text style={styles.backCodeText}>PASS #{customerCode}</Text>
                 <View style={styles.flipHintRow}>
                   <Ionicons name="sync-outline" size={12} color="#64748B" />

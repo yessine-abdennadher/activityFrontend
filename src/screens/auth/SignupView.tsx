@@ -5,7 +5,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -68,251 +67,236 @@ export const SignupView: React.FC<SignupViewProps> = ({
   const isPasswordSecure = password.length >= 12;
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.cardBg,
+          borderColor: theme.cardBorder,
+          borderTopWidth: isDark ? 1 : 0,
+        },
+      ]}
     >
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.cardBg,
-            borderColor: theme.cardBorder,
-            borderTopWidth: isDark ? 1 : 0,
-          },
-        ]}
-      >
-        <View style={styles.headerBlock}>
-          <Text style={[styles.title, { color: theme.textMain }]}>
-            {language === 'ar'
-              ? 'إنشاء حسابك'
-              : language === 'en'
-                ? 'Create Your Account'
-                : 'Créer votre compte'}
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            {language === 'ar'
-              ? 'انضم إلى تفرهيدة لاكتشاف ومشاركة أفضل التجارب في تونس.'
-              : language === 'en'
-                ? 'Join WIN to discover and share the best experiences in Tunisia.'
-                : 'Rejoignez WIN pour vivre et partager les meilleures expériences en Tunisie.'}
-          </Text>
+      <View style={styles.headerBlock}>
+        <Text style={[styles.title, { color: theme.textMain }]}>
+          {language === 'ar'
+            ? 'إنشاء حسابك'
+            : language === 'en'
+              ? 'Create Your Account'
+              : 'Créer votre compte'}
+        </Text>
+        <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+          {language === 'ar'
+            ? 'انضم إلى تفرهيدة لاكتشاف ومشاركة أفضل التجارب في تونس.'
+            : language === 'en'
+              ? 'Join WIN to discover and share the best experiences in Tunisia.'
+              : 'Rejoignez WIN pour vivre et partager les meilleures expériences en Tunisie.'}
+        </Text>
+      </View>
+
+      <View style={styles.form}>
+        <View
+          style={[
+            styles.inputContainer,
+            {
+              backgroundColor: inputBg,
+              borderColor: inputBorder,
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
+          <Ionicons name="person-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
+          <TextInput
+            placeholder={language === 'ar' ? 'الاسم الكامل' : language === 'en' ? 'Full name' : 'Nom complet'}
+            placeholderTextColor={theme.textSub}
+            value={fullName}
+            onChangeText={setFullName}
+            style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
+          />
         </View>
 
-        <View style={styles.form}>
-          <View
-            style={[
-              styles.inputContainer,
-              {
-                backgroundColor: inputBg,
-                borderColor: inputBorder,
-                flexDirection: isRTL ? 'row-reverse' : 'row',
-              },
-            ]}
-          >
-            <Ionicons name="person-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
-            <TextInput
-              placeholder={language === 'ar' ? 'الاسم الكامل' : language === 'en' ? 'Full name' : 'Nom complet'}
-              placeholderTextColor={theme.textSub}
-              value={fullName}
-              onChangeText={setFullName}
-              style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
-            />
-          </View>
+        <View
+          style={[
+            styles.inputContainer,
+            {
+              backgroundColor: inputBg,
+              borderColor: inputBorder,
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
+          <Ionicons name="mail-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
+          <TextInput
+            placeholder={language === 'ar' ? 'البريد الإلكتروني' : language === 'en' ? 'Email address' : 'Adresse email'}
+            placeholderTextColor={theme.textSub}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
+          />
+        </View>
 
-          <View
-            style={[
-              styles.inputContainer,
-              {
-                backgroundColor: inputBg,
-                borderColor: inputBorder,
-                flexDirection: isRTL ? 'row-reverse' : 'row',
-              },
-            ]}
-          >
-            <Ionicons name="mail-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
-            <TextInput
-              placeholder={language === 'ar' ? 'البريد الإلكتروني' : language === 'en' ? 'Email address' : 'Adresse email'}
-              placeholderTextColor={theme.textSub}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
-            />
-          </View>
-
-          <View
-            style={[
-              styles.inputContainer,
-              {
-                backgroundColor: inputBg,
-                borderColor: inputBorder,
-                flexDirection: isRTL ? 'row-reverse' : 'row',
-              },
-            ]}
-          >
-            <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
-            <TextInput
-              placeholder={language === 'ar' ? 'كلمة المرور (12 حرفاً على الأقل)' : language === 'en' ? 'Password (12+ chars)' : 'Mot de passe (12 car. min.)'}
-              placeholderTextColor={theme.textSub}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
-              style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
-            />
-            <TouchableOpacity
-              onPress={() => setShowPassword(!showPassword)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons
-                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={19}
-                color={theme.textMuted}
-              />
-            </TouchableOpacity>
-          </View>
-
-          {password.length > 0 && (
-            <View style={styles.strengthRow}>
-              <View style={[styles.strengthTrack, { backgroundColor: inputBorder }]}>
-                <View
-                  style={[
-                    styles.strengthFill,
-                    {
-                      width: `${passwordProgress}%`,
-                      backgroundColor: isPasswordSecure ? WIN_COLORS.success : accentColor,
-                    },
-                  ]}
-                />
-              </View>
-              <Text style={[styles.strengthLabel, { color: isPasswordSecure ? WIN_COLORS.success : theme.textMuted }]}>
-                {password.length}/12
-              </Text>
-            </View>
-          )}
-
-          <View
-            style={[
-              styles.inputContainer,
-              {
-                backgroundColor: inputBg,
-                borderColor: inputBorder,
-                flexDirection: isRTL ? 'row-reverse' : 'row',
-              },
-            ]}
-          >
-            <Ionicons name="shield-checkmark-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
-            <TextInput
-              placeholder={language === 'ar' ? 'تأكيد كلمة المرور' : language === 'en' ? 'Confirm password' : 'Confirmer le mot de passe'}
-              placeholderTextColor={theme.textSub}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry={!showConfirmPassword}
-              style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
-            />
-            <TouchableOpacity
-              onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons
-                name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={19}
-                color={theme.textMuted}
-              />
-            </TouchableOpacity>
-          </View>
-
-          {authError && (
-            <InlineToast
-              message={authError}
-              type="error"
-              title={language === 'ar' ? 'خطأ في التسجيل' : language === 'en' ? 'Signup error' : "Erreur d'inscription"}
-              onClose={onClearError}
-            />
-          )}
-          {authSuccess && (
-            <InlineToast
-              message={authSuccess}
-              type="success"
-              title={language === 'ar' ? 'تم إنشاء الحساب' : language === 'en' ? 'Account created!' : 'Compte créé !'}
-              onClose={() => {}}
-            />
-          )}
-
+        <View
+          style={[
+            styles.inputContainer,
+            {
+              backgroundColor: inputBg,
+              borderColor: inputBorder,
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
+          <Ionicons name="lock-closed-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
+          <TextInput
+            placeholder={language === 'ar' ? 'كلمة المرور (12 حرفاً على الأقل)' : language === 'en' ? 'Password (12+ chars)' : 'Mot de passe (12 car. min.)'}
+            placeholderTextColor={theme.textSub}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!showPassword}
+            style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
+          />
           <TouchableOpacity
-            onPress={onSubmit}
-            disabled={isLoading || googleLoading}
-            activeOpacity={0.85}
-            style={styles.submitWrapper}
+            onPress={() => setShowPassword(!showPassword)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <LinearGradient
-              colors={WIN_GRADIENTS.buttonAccent}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.gradientBtn}
-            >
-              {isLoading ? (
-                <ActivityIndicator color={WIN_COLORS.white} />
-              ) : (
-                <Text style={styles.submitBtnText}>
-                  {language === 'ar' ? 'ابدأ الآن' : language === 'en' ? 'Get Started' : 'Créer mon compte'}
-                </Text>
-              )}
-            </LinearGradient>
+            <Ionicons
+              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+              size={19}
+              color={theme.textMuted}
+            />
           </TouchableOpacity>
         </View>
 
-        <SocialAuthRow
-          label={language === 'ar' ? 'أو التسجيل عبر' : language === 'en' ? 'Sign up with' : "S'inscrire avec"}
-          onGooglePress={onGooglePress}
-          googleLoading={googleLoading}
-          disabled={isLoading}
-          isDark={isDark}
-        />
-
-        <View style={[styles.footerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          <Text style={[styles.footerText, { color: theme.textMuted }]}>
-            {language === 'ar'
-              ? 'لديك حساب بالفعل؟ '
-              : language === 'en'
-                ? 'Already have an account? '
-                : 'Déjà un compte ? '}
-          </Text>
-          <TouchableOpacity onPress={onSwitchToLogin} activeOpacity={0.7}>
-            <Text style={[styles.switchLink, { color: accentColor }]}>
-              {language === 'ar' ? 'تسجيل الدخول' : language === 'en' ? 'Log In' : 'Se connecter'}
+        {password.length > 0 && (
+          <View style={styles.strengthRow}>
+            <View style={[styles.strengthTrack, { backgroundColor: inputBorder }]}>
+              <View
+                style={[
+                  styles.strengthFill,
+                  {
+                    width: `${passwordProgress}%`,
+                    backgroundColor: isPasswordSecure ? WIN_COLORS.success : accentColor,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={[styles.strengthLabel, { color: isPasswordSecure ? WIN_COLORS.success : theme.textMuted }]}>
+              {password.length}/12
             </Text>
+          </View>
+        )}
+
+        <View
+          style={[
+            styles.inputContainer,
+            {
+              backgroundColor: inputBg,
+              borderColor: inputBorder,
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
+          <Ionicons name="shield-checkmark-outline" size={18} color={theme.textMuted} style={styles.inputIcon} />
+          <TextInput
+            placeholder={language === 'ar' ? 'تأكيد كلمة المرور' : language === 'en' ? 'Confirm password' : 'Confirmer le mot de passe'}
+            placeholderTextColor={theme.textSub}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry={!showConfirmPassword}
+            style={[styles.input, { color: theme.textMain, textAlign: isRTL ? 'right' : 'left' }]}
+          />
+          <TouchableOpacity
+            onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons
+              name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
+              size={19}
+              color={theme.textMuted}
+            />
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity onPress={onSwitchToPartnerSignup} style={{ alignItems: 'center', marginTop: 12 }} activeOpacity={0.7}>
+        {authError && (
+          <InlineToast
+            message={authError}
+            type="error"
+            title={language === 'ar' ? 'خطأ في التسجيل' : language === 'en' ? 'Signup error' : "Erreur d'inscription"}
+            onClose={onClearError}
+          />
+        )}
+        {authSuccess && (
+          <InlineToast
+            message={authSuccess}
+            type="success"
+            title={language === 'ar' ? 'تم إنشاء الحساب' : language === 'en' ? 'Account created!' : 'Compte créé !'}
+            onClose={() => { }}
+          />
+        )}
+
+        <TouchableOpacity
+          onPress={onSubmit}
+          disabled={isLoading || googleLoading}
+          activeOpacity={0.85}
+          style={styles.submitWrapper}
+        >
+          <LinearGradient
+            colors={WIN_GRADIENTS.buttonAccent}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.gradientBtn}
+          >
+            {isLoading ? (
+              <ActivityIndicator color={WIN_COLORS.white} />
+            ) : (
+              <Text style={styles.submitBtnText}>
+                {language === 'ar' ? 'ابدأ الآن' : language === 'en' ? 'Get Started' : 'Créer mon compte'}
+              </Text>
+            )}
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+
+      <SocialAuthRow
+        label={language === 'ar' ? 'أو التسجيل عبر' : language === 'en' ? 'Sign up with' : "S'inscrire avec"}
+        onGooglePress={onGooglePress}
+        googleLoading={googleLoading}
+        disabled={isLoading}
+        isDark={isDark}
+      />
+
+      <View style={[styles.footerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <Text style={[styles.footerText, { color: theme.textMuted }]}>
+          {language === 'ar'
+            ? 'لديك حساب بالفعل؟ '
+            : language === 'en'
+              ? 'Already have an account? '
+              : 'Déjà un compte ? '}
+        </Text>
+        <TouchableOpacity onPress={onSwitchToLogin} activeOpacity={0.7}>
           <Text style={[styles.switchLink, { color: accentColor }]}>
-            {language === 'ar'
-              ? 'هل أنت صاحب مكان؟ إنشاء حساب شريك'
-              : language === 'en'
-                ? 'Own a venue? Become a partner'
-                : 'Vous êtes un établissement ? Devenir partenaire'}
+            {language === 'ar' ? 'تسجيل الدخول' : language === 'en' ? 'Log In' : 'Se connecter'}
           </Text>
         </TouchableOpacity>
       </View>
-    </ScrollView>
+
+
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'flex-end',
-    paddingTop: 30,
-  },
   card: {
-    borderTopLeftRadius: 36,
-    borderTopRightRadius: 36,
+    flexGrow: 1,
+    marginTop: 50,
+    justifyContent: 'flex-start',
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
     paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 40,
+    paddingTop: 25,
+    paddingBottom: 30,
+    gap: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.08,
@@ -321,19 +305,19 @@ const styles = StyleSheet.create({
   },
   headerBlock: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 15,
   },
   title: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '900',
     letterSpacing: -0.5,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 14,
     textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: 12,
+    lineHeight: 20,
+    paddingHorizontal: 8,
   },
   roleContainer: {
     borderRadius: 14,
@@ -355,21 +339,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   form: {
-    gap: 12,
+    gap: 14,
   },
   inputContainer: {
     alignItems: 'center',
-    height: 52,
+    height: 54,
     borderRadius: 16,
     borderWidth: 1,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
   },
   inputIcon: {
     marginHorizontal: 6,
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
   },
   strengthRow: {
@@ -402,7 +386,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   gradientBtn: {
-    height: 54,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
   },

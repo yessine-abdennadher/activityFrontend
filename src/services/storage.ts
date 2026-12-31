@@ -25,6 +25,7 @@ export const STORAGE_KEYS = {
   ACCESS_TOKEN: 'activitytn_access_token',
   REFRESH_TOKEN: 'activitytn_refresh_token',
   CURRENT_USER: 'activitytn_current_user',
+  INTRO_COMPLETED: 'activitytn_intro_completed',
   LANGUAGE: 'activitytn_pref_language',
   THEME_MODE: 'activitytn_pref_theme_mode',
   THEME_PALETTE: 'activitytn_pref_theme_palette',

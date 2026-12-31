@@ -30,8 +30,29 @@ export interface LiveFreshnessMissingAction {
   label: string;
 }
 
+export interface EffectivePowerStatus {
+  status: 'on' | 'off' | 'unknown';
+  confirmed: boolean;
+  expired: boolean;
+  source: 'partner' | 'community' | 'community_override' | null;
+  contestedBy: number;
+  overrideCount: number;
+  partnerNeedsConfirm: boolean;
+  updatedAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface AreaOutageInfo {
+  active: boolean;
+  nearbyCount: number;
+  radiusMeters: number;
+}
+
 export interface ActivityLiveSummary {
   activityId: string;
+  effectivePower?: EffectivePowerStatus;
+  areaOutage?: AreaOutageInfo;
+  hasPowerBackup?: boolean;
   liveStatus: {
     opening: ResolvedLiveSignal<LiveOpeningStatus>;
     availability: ResolvedLiveSignal<LiveAvailabilityStatus>;

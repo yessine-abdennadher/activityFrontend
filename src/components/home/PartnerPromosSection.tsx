@@ -10,13 +10,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../../context/AppPreferencesContext';
 import { PromoBannerCard, DEFAULT_PROMO_BANNER_WIDTH } from './PromoBannerCard';
-import { PromoDetailModal } from './PromoDetailModal';
 import type { Activity } from '../../types';
 import type { ThemeColors } from '../../theme/theme';
 
 export interface PartnerPromosSectionProps {
   activities: Activity[];
-  onSelectActivity: (activity: Activity) => void;
+  onSelectActivity: (activity: Activity, options?: { initialTab?: 'info' | 'offers' | 'menu' | 'reviews' }) => void;
   theme?: ThemeColors;
 }
 
@@ -29,9 +28,6 @@ export const PartnerPromosSection: React.FC<PartnerPromosSectionProps> = ({
 }) => {
   const { theme: ctxTheme, isDark, t } = usePreferences();
   const theme = customTheme || ctxTheme;
-
-  // État de sélection d'une promotion pour le modal détaillé
-  const [selectedPromoActivity, setSelectedPromoActivity] = useState<Activity | null>(null);
 
   // Index de la page courante pour les dots de pagination carrousel
   const [activeIndex, setActiveIndex] = useState(0);
@@ -104,7 +100,7 @@ export const PartnerPromosSection: React.FC<PartnerPromosSectionProps> = ({
               activity={act}
               promotion={promo}
               remainingQuantity={(promo as any)?.remainingQuantity ?? null}
-              onPress={(selected) => setSelectedPromoActivity(selected)}
+              onPress={(selected) => onSelectActivity(selected, { initialTab: 'offers' })}
             />
           );
         })}
@@ -129,21 +125,6 @@ export const PartnerPromosSection: React.FC<PartnerPromosSectionProps> = ({
           ))}
         </View>
       )}
-
-      {/* ── MODAL DÉTAILLÉ SANS BOUTON FERMER (SCROLLABLEMODAL) ── */}
-      <PromoDetailModal
-        visible={selectedPromoActivity !== null}
-        activity={selectedPromoActivity}
-        promotion={selectedPromoActivity?.promotion || null}
-        promotionId={(selectedPromoActivity?.promotion as any)?.promotionId || (selectedPromoActivity?.promotion as any)?.id}
-        remainingQuantity={(selectedPromoActivity?.promotion as any)?.remainingQuantity ?? null}
-        onClose={() => setSelectedPromoActivity(null)}
-        onViewEstablishment={(act) => {
-          setSelectedPromoActivity(null);
-          onSelectActivity(act);
-        }}
-        theme={theme}
-      />
     </View>
   );
 };

@@ -44,6 +44,7 @@ interface Props {
   isFavorite: boolean;
   currentUser?: AuthUser | null;
   isPartnerPreview?: boolean;
+  initialTab?: 'info' | 'offers' | 'menu' | 'reviews';
   onBack: () => void;
   onToggleFavorite: (id: string) => void;
 }
@@ -53,6 +54,7 @@ export default function ActivityDetailsScreen({
   isFavorite,
   currentUser,
   isPartnerPreview = false,
+  initialTab = 'info',
   onBack,
   onToggleFavorite,
 }: Props) {
@@ -94,9 +96,6 @@ export default function ActivityDetailsScreen({
   // Reaction Picker popup ID
   const [activePickerReviewId, setActivePickerReviewId] = useState<string | null>(null);
 
-  // Onglet actif de la fiche : 'info' | 'menu' | 'reviews'
-  const [activeTab, setActiveTab] = useState<'info' | 'menu' | 'reviews'>('info');
-
   // WIN LIVE : statut temps réel & modal de signalement communautaire
   const [liveSummary, setLiveSummary] = useState<ActivityLiveSummary | null>(null);
   const [reportModalVisible, setReportModalVisible] = useState(false);
@@ -114,6 +113,13 @@ export default function ActivityDetailsScreen({
   const hasPromo = Boolean(activity.promotion?.isPromo);
   const hasLoyalty = Boolean(activity.loyaltyProgram?.isActive);
   const hasEvents = Boolean(activity.events && activity.events.length > 0);
+  const hasOffersTab = hasPromo || hasLoyalty || hasEvents;
+  const offersCount = (hasPromo ? 1 : 0) + (hasLoyalty ? 1 : 0) + (hasEvents ? 1 : 0);
+
+  // Onglet actif de la fiche : 'info' | 'offers' | 'menu' | 'reviews'
+  const resolvedInitialTab =
+    initialTab === 'offers' && !hasOffersTab ? 'info' : initialTab;
+  const [activeTab, setActiveTab] = useState<'info' | 'offers' | 'menu' | 'reviews'>(resolvedInitialTab);
 
   // Charger les avis depuis MongoDB
   const fetchReviews = useCallback(async () => {
@@ -468,39 +474,98 @@ export default function ActivityDetailsScreen({
             mode="headerOnly"
           />
 
-          {/* 2.2 Horaires d'ouverture / fermeture */}
+          {/* 2.2 Pastille discrète Ouvert / Fermé (aucun horaire fictif) */}
           <ActivityScheduleBadge
             openingTime={activity.openingTime}
             closingTime={activity.closingTime}
             openDays={activity.openDays}
             isDark={isDark}
             language={language}
+            theme={theme}
+            variant="pill"
+            liveOpeningStatus={
+              liveSummary?.liveStatus?.opening?.confirmed &&
+              (liveSummary.liveStatus.opening.status === 'open' ||
+                liveSummary.liveStatus.opening.status === 'closed')
+                ? liveSummary.liveStatus.opening.status
+                : null
+            }
           />
 
-          {/* 2.3 Bannière Offres & Privilèges (Promo, Fidélité, Événements) */}
-          {(hasPromo || hasEvents) && (
-            <ActivityProEventCard
-              events={activity.events}
-              promotion={activity.promotion}
-              language={language}
-              theme={theme}
-              isDark={isDark}
-              phone={activity.phone}
-              whatsapp={activity.whatsapp}
-              activityName={localizedName}
-            />
+          {/* 2.3 Mini bandeau accrocheur vers l'onglet Offres (style Glovo/TheFork) */}
+          {hasPromo && activeTab !== 'offers' && (
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                borderRadius: 16,
+                backgroundColor: isDark ? '#3B0764' : '#FEF2F2',
+                borderWidth: 1,
+                borderColor: isDark ? '#7E22CE' : '#FECACA',
+                marginBottom: 12,
+                gap: 10,
+              }}
+              onPress={() => setActiveTab('offers')}
+              activeOpacity={0.85}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                <View style={{ backgroundColor: '#EF4444', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+                    {activity.promotion?.discountPercent ? `-${activity.promotion.discountPercent}%` : 'FLASH'}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#FECACA' : '#991B1B' }} numberOfLines={1}>
+                    {activity.promotion?.promoLabel || t('offersTeaserActive')}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#DC2626' }}>
+                  {t('offersTeaserBtn')}
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color="#DC2626" />
+              </View>
+            </TouchableOpacity>
           )}
 
-          {hasLoyalty && (
-            <ActivityLoyaltyCard
-              activityId={activity.id}
-              activityName={localizedName}
-              loyaltyProgram={activity.loyaltyProgram}
-              isLoggedIn={Boolean(currentUser)}
-              currentUserId={currentUser?.id}
-              isPartnerPreview={isPartnerPreview}
-              theme={theme}
+          {/* 2.3b Sondage électricité prioritaire (visible sur tous les onglets si alerte/coupure/secteur) */}
+          {(electricityAlertActive ||
+            Boolean(liveSummary?.areaOutage?.active) ||
+            (liveSummary?.effectivePower?.confirmed &&
+              liveSummary.effectivePower.status === 'off') ||
+            (liveSummary?.liveStatus?.power?.confirmed &&
+              liveSummary.liveStatus.power.status === 'off')) && (
+            <ActivityPowerCommunityReport
+              powerReports={powerReports}
+              partnerPowerBackupMode={activity.powerBackupMode}
+              livePowerStatus={
+                liveSummary?.effectivePower?.confirmed &&
+                (liveSummary.effectivePower.status === 'on' ||
+                  liveSummary.effectivePower.status === 'off')
+                  ? liveSummary.effectivePower.status
+                  : liveSummary?.liveStatus?.power?.confirmed &&
+                    (liveSummary.liveStatus.power.status === 'on' ||
+                      liveSummary.liveStatus.power.status === 'off')
+                  ? liveSummary.liveStatus.power.status
+                  : null
+              }
+              effectiveSource={liveSummary?.effectivePower?.source || null}
+              contestedBy={liveSummary?.effectivePower?.contestedBy || 0}
+              overrideCount={liveSummary?.effectivePower?.overrideCount || 0}
+              areaOutage={liveSummary?.areaOutage}
+              hasPowerBackup={Boolean(
+                liveSummary?.hasPowerBackup || activity.hasPowerBackup || activity.powerBackupMode
+              )}
               isDark={isDark}
+              language={language}
+              isLoggedIn={Boolean(currentUser)}
+              theme={theme}
+              onVote={handleVotePower}
+              votingLoading={isVotingPower}
             />
           )}
 
@@ -572,6 +637,37 @@ export default function ActivityDetailsScreen({
                 {language === 'ar' ? 'التفاصيل' : 'Infos'}
               </Text>
             </TouchableOpacity>
+
+            {hasOffersTab && (
+              <TouchableOpacity
+                style={[
+                  styles.tabItem,
+                  activeTab === 'offers' && [
+                    styles.tabItemActive,
+                    { backgroundColor: theme.cardBg },
+                  ],
+                ]}
+                onPress={() => setActiveTab('offers')}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name="pricetag-outline"
+                  size={15}
+                  color={activeTab === 'offers' ? '#EF4444' : theme.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.tabText,
+                    {
+                      color: activeTab === 'offers' ? theme.textMain : theme.textMuted,
+                      fontWeight: activeTab === 'offers' ? '800' : '600',
+                    },
+                  ]}
+                >
+                  {`${t('offersTabLabel')} (${offersCount})`}
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {hasMenu && (
               <TouchableOpacity
@@ -650,15 +746,51 @@ export default function ActivityDetailsScreen({
                 mode="bodyOnly"
               />
 
-              {electricityAlertActive && (
-                <ActivityPowerCommunityReport
-                  powerReports={powerReports}
-                  partnerPowerBackupMode={activity.powerBackupMode}
-                  isDark={isDark}
-                  language={language}
+              <ActivityScheduleBadge
+                openingTime={activity.openingTime}
+                closingTime={activity.closingTime}
+                openDays={activity.openDays}
+                isDark={isDark}
+                language={language}
+                theme={theme}
+                variant="detail"
+                liveOpeningStatus={
+                  liveSummary?.liveStatus?.opening?.confirmed &&
+                  (liveSummary.liveStatus.opening.status === 'open' ||
+                    liveSummary.liveStatus.opening.status === 'closed')
+                    ? liveSummary.liveStatus.opening.status
+                    : null
+                }
+              />
+            </View>
+          )}
+
+          {activeTab === 'offers' && hasOffersTab && (
+            <View style={[styles.tabPanel, { gap: 12 }]}>
+              {(hasPromo || hasEvents) && (
+                <ActivityProEventCard
+                  events={activity.events}
+                  promotion={activity.promotion}
+                  promotionId={(activity.promotion as any)?.promotionId || (activity.promotion as any)?.id}
                   isLoggedIn={Boolean(currentUser)}
-                  onVote={handleVotePower}
-                  votingLoading={isVotingPower}
+                  language={language}
+                  theme={theme}
+                  isDark={isDark}
+                  phone={activity.phone}
+                  whatsapp={activity.whatsapp}
+                  activityName={localizedName}
+                />
+              )}
+              {hasLoyalty && (
+                <ActivityLoyaltyCard
+                  activityId={activity.id}
+                  activityName={localizedName}
+                  loyaltyProgram={activity.loyaltyProgram}
+                  isLoggedIn={Boolean(currentUser)}
+                  currentUserId={currentUser?.id}
+                  isPartnerPreview={isPartnerPreview}
+                  theme={theme}
+                  isDark={isDark}
                 />
               )}
             </View>

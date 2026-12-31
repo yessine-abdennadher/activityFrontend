@@ -12,7 +12,11 @@ import {
   Animated,
   Easing,
   RefreshControl,
+  Alert,
+  Platform,
+  StatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { usePreferences } from '../context/AppPreferencesContext';
@@ -24,6 +28,11 @@ import { PartnerEventsSection } from '../components/home/PartnerEventsSection';
 import { PartnerPromosSection } from '../components/home/PartnerPromosSection';
 import { AiChatbotTeaserCard } from '../components/home/AiChatbotTeaserCard';
 import { AnimatedGlowButton } from '../components/ui/AnimatedGlowButton';
+import { ClientVenueQrScannerModal, type ScanValidationOutcome } from '../components/qr/ClientVenueQrScannerModal';
+import { resolveVenueQr } from '../services/qrService';
+import { scanVenueForLoyalty } from '../services/loyaltyService';
+import { scanVenueToRedeemPromoClaim } from '../services/promotionService';
+import { WIN_COLORS } from '../theme/colors';
 import { calculateDistanceKm, formatDistance } from '../services/googleMapsService';
 import { getActivityLocalizedText } from '../services/activityService';
 import { getLocalizedCityName, getLocalizedCityBadge } from '../services/locationService';
@@ -36,7 +45,7 @@ interface HomeScreenTabProps {
   onSelectCategory?: (catId: string) => void;
   favorites: string[];
   onToggleFavorite: (id: string) => void;
-  onSelectActivity: (activity: Activity) => void;
+  onSelectActivity: (activity: Activity, options?: { initialTab?: 'info' | 'offers' | 'menu' | 'reviews' }) => void;
   onOpenRecommendations: () => void;
   onOpenNotifications: () => void;
   unreadCount: number;
@@ -65,8 +74,10 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
   refreshing,
   isLoading = false,
 }) => {
-  const { isDark, theme, toggleDarkMode, language } = usePreferences();
+  const { isDark, theme, language } = usePreferences();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0);
   const {
     location,
     isLocating,
@@ -76,6 +87,98 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
   } = useLocation();
 
   const [cityModalVisible, setCityModalVisible] = useState(false);
+  const [scannerVisible, setScannerVisible] = useState(false);
+
+  const handleOpenGlobalScanner = () => {
+    if (!currentUser) {
+      Alert.alert(t('clientScanTitle'), t('qrLoginRequired'));
+      return;
+    }
+    setScannerVisible(true);
+  };
+
+  const handleGlobalQrValidate = async (rawQr: string): Promise<ScanValidationOutcome> => {
+    const resolved = await resolveVenueQr(rawQr);
+    const matchingActivity = activities.find((a) => String(a.id) === String(resolved.activityId));
+
+    const openVenueIfFound = () => {
+      if (matchingActivity) {
+        onSelectActivity(matchingActivity);
+      }
+    };
+
+    if (resolved.mode === 'static' || resolved.availableActions.length === 0) {
+      openVenueIfFound();
+      return null;
+    }
+
+    const redeemPromo = async () => {
+      const res = await scanVenueToRedeemPromoClaim({
+        qrPayload: rawQr,
+        claimId: resolved.promo?.claimId,
+      });
+      return {
+        title: res.promotionTitle || resolved.promo?.title || 'WIN FLASH',
+        subtitle: res.venueName || resolved.venueName,
+        meta: res.redeemedAt
+          ? new Date(res.redeemedAt).toLocaleTimeString('fr-FR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : undefined,
+      };
+    };
+
+    const validateLoyalty = async () => {
+      const action = resolved.loyalty?.action || 'stamp';
+      const res = await scanVenueForLoyalty(rawQr, action);
+      return {
+        title: res.message,
+        subtitle: res.activityName || resolved.venueName,
+        meta: res.validatedAt
+          ? new Date(res.validatedAt).toLocaleTimeString('fr-FR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : undefined,
+      };
+    };
+
+    if (resolved.availableActions.length === 1) {
+      return resolved.availableActions[0] === 'promo' ? redeemPromo() : validateLoyalty();
+    }
+
+    // Both WIN FLASH promo and Loyalty card are available: let the user pick
+    const options = [];
+    if (resolved.promo) {
+      const pct = resolved.promo.discountPercent > 0 ? ` (-${resolved.promo.discountPercent}%)` : '';
+      options.push({
+        id: 'promo',
+        label: `${t('qrChoiceUsePromo')}${pct}`,
+        sublabel: resolved.promo.title,
+        icon: 'ticket-outline' as const,
+        color: WIN_COLORS.danger,
+        onSelect: redeemPromo,
+      });
+    }
+    if (resolved.loyalty) {
+      const rewardReady = resolved.loyalty.rewardReady;
+      options.push({
+        id: 'loyalty',
+        label: rewardReady ? t('qrChoiceLoyaltyRedeem') : t('qrChoiceLoyaltyStamp'),
+        sublabel: `${resolved.loyalty.stampsCount}/${resolved.loyalty.requiredStamps} · ${resolved.loyalty.rewardLabel}`,
+        icon: rewardReady ? ('gift-outline' as const) : ('ribbon-outline' as const),
+        color: rewardReady ? WIN_COLORS.success : WIN_COLORS.blue,
+        onSelect: validateLoyalty,
+      });
+    }
+
+    return {
+      title: t('qrChoiceTitle'),
+      subtitle: t('qrChoiceSubtitle').replace('{{venue}}', resolved.venueName),
+      options,
+    };
+  };
 
   // Dynamically compute real distance and active language (FR, AR, EN) for each activity
   const localizedActivities = activities.map((act) => {
@@ -154,7 +257,7 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
         colors={theme.headerGradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.headerCard}
+        style={[styles.headerCard, { paddingTop: topInset + 14 }]}
       >
         <View style={styles.headerTop}>
           <TouchableOpacity
@@ -201,11 +304,11 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
           <View style={styles.headerIcons}>
             <TouchableOpacity
               style={styles.iconCircle}
-              onPress={toggleDarkMode}
+              onPress={handleOpenGlobalScanner}
               accessibilityRole="button"
-              accessibilityLabel={t('darkMode')}
+              accessibilityLabel={t('qrScanBtnHome')}
             >
-              <Ionicons name={isDark ? 'sunny' : 'moon'} size={19} color={isDark ? '#FDE047' : '#FFFFFF'} />
+              <Ionicons name="scan-outline" size={19} color="#FFFFFF" />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -243,7 +346,7 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
       {/* 🏷️ Section Bons Plans & Promos (Partenaires Pro) */}
       <PartnerPromosSection
         activities={localizedActivities}
-        onSelectActivity={(act) => onSelectActivity(act as any)}
+        onSelectActivity={(act, opts) => onSelectActivity(act as any, opts)}
       />
       {/* 🎤 Section Événements & Soirées (Partenaires Premium) */}
       <PartnerEventsSection
@@ -457,6 +560,14 @@ export const HomeScreenTab: React.FC<HomeScreenTabProps> = ({
           </View>
         </View>
       </Modal>
+
+      <ClientVenueQrScannerModal
+        visible={scannerVisible}
+        onClose={() => setScannerVisible(false)}
+        onValidateQr={handleGlobalQrValidate}
+        theme={theme}
+        isDark={isDark}
+      />
     </ScrollView>
   );
 };

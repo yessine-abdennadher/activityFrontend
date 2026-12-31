@@ -80,6 +80,7 @@ import {
   scheduleLocalNotificationsAsync,
 } from './src/services/pushNotificationService';
 import { scheduleUserReengagementReminder } from './src/services/lifecycleNotificationsService';
+import { Storage, STORAGE_KEYS } from './src/services/storage';
 
 function MainContent({
   currentUser,
@@ -121,6 +122,7 @@ function MainContent({
   const [exploreInitialFilters, setExploreInitialFilters] = useState<Partial<ExploreFilterState> | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
+  const [selectedActivityTab, setSelectedActivityTab] = useState<'info' | 'offers' | 'menu' | 'reviews'>('info');
   const [recommendationScreen, setRecommendationScreen] = useState<'idle' | 'flow' | 'results'>('idle');
   const [recommendationFilters, setRecommendationFilters] = useState<RecommendationFilters>({});
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -343,7 +345,14 @@ function MainContent({
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
+    <SafeAreaView
+      edges={
+        (activeTab === 'home' || activeTab === 'profile') && !selectedActivity
+          ? ['bottom', 'left', 'right']
+          : undefined
+      }
+      style={[styles.container, { backgroundColor: theme.bg }]}
+    >
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {selectedActivity ? (
@@ -351,7 +360,11 @@ function MainContent({
           activity={selectedActivity as any}
           isFavorite={favorites.includes(selectedActivity.id)}
           currentUser={currentUser}
-          onBack={() => setSelectedActivity(null)}
+          initialTab={selectedActivityTab}
+          onBack={() => {
+            setSelectedActivity(null);
+            setSelectedActivityTab('info');
+          }}
           onToggleFavorite={toggleFav}
         />
       ) : <>
@@ -364,7 +377,10 @@ function MainContent({
             onSelectCategory={setSelectedCat}
             favorites={favorites}
             onToggleFavorite={toggleFav}
-            onSelectActivity={(act) => setSelectedActivity(act)}
+            onSelectActivity={(act, opts) => {
+              setSelectedActivityTab(opts?.initialTab || 'info');
+              setSelectedActivity(act);
+            }}
             onOpenRecommendations={() => setRecommendationScreen('flow')}
             onOpenNotifications={() => setActiveTab('notifications')}
             unreadCount={unreadCount}
@@ -689,7 +705,29 @@ function IntroGate({
   onAuthSuccess: (u: AuthUser) => void;
   onLogout: () => void;
 }) {
-  const [screen, setScreen] = useState<'splash' | 'onboarding' | 'auth' | 'app'>('splash');
+  const [screen, setScreen] = useState<'checking' | 'splash' | 'onboarding' | 'auth' | 'app'>('checking');
+
+  useEffect(() => {
+    let mounted = true;
+    Storage.getItem(STORAGE_KEYS.INTRO_COMPLETED)
+      .then((completed) => {
+        if (mounted) setScreen(completed === 'true' ? 'auth' : 'splash');
+      })
+      .catch(() => {
+        // Si le stockage est momentanément indisponible, permettre quand même
+        // à l'utilisateur de découvrir l'application.
+        if (mounted) setScreen('splash');
+      });
+    return () => { mounted = false; };
+  }, []);
+
+  const finishIntro = async () => {
+    try {
+      await Storage.setItem(STORAGE_KEYS.INTRO_COMPLETED, 'true');
+    } finally {
+      setScreen('auth');
+    }
+  };
 
   // Si l'utilisateur est connecté (session restaurée ou login réussi), aller directement à l'application
   if (currentUser) {
@@ -706,6 +744,8 @@ function IntroGate({
     );
   }
 
+  if (screen === 'checking') return null;
+
   // Si l'utilisateur n'est pas connecté, afficher splash ou onboarding lors du premier lancement
   if (screen === 'splash') {
     return (
@@ -720,7 +760,7 @@ function IntroGate({
   if (screen === 'onboarding') {
     return (
       <OnboardingScreen
-        onNavigate={() => setScreen('auth')}
+        onNavigate={() => { void finishIntro(); }}
       />
     );
   }

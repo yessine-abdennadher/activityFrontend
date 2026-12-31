@@ -1,5 +1,5 @@
 import { getApiBaseUrl, getFallbackApiUrls, setApiBaseUrl } from './apiConfig';
-import { fetchWithTimeout } from './apiClient';
+import { fetchWithTimeout, parseApiError } from './apiClient';
 import { Platform } from 'react-native';
 import { USER_PERMISSIONS } from '../types';
 import type { AuthUser, UserPermission, UserRole, UserType, PartnerTier } from '../types';
@@ -72,9 +72,11 @@ export async function restoreSession(): Promise<AuthUser | null> {
     return null;
   }
   try {
-    const savedToken = await Storage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
-    const savedRefresh = await Storage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-    const savedUser = await Storage.getJson<AuthUser>(STORAGE_KEYS.CURRENT_USER);
+    const [savedToken, savedRefresh, savedUser] = await Promise.all([
+      Storage.getItem(STORAGE_KEYS.ACCESS_TOKEN),
+      Storage.getItem(STORAGE_KEYS.REFRESH_TOKEN),
+      Storage.getJson<AuthUser>(STORAGE_KEYS.CURRENT_USER),
+    ]);
 
     if (savedToken && savedUser) {
       accessToken = savedToken;
@@ -91,11 +93,17 @@ function mapUser(user: {
   id: string;
   name: string;
   email: string;
-  avatar: string;
+  avatar?: string;
   city?: string;
+  bio?: string;
   role?: UserRole;
   userType?: UserType;
   partnerTier?: PartnerTier;
+  partnerVerificationStatus?: 'pending' | 'verified' | 'rejected';
+  partnerVerifiedAt?: string | null;
+  isEmailVerified?: boolean;
+  subscriptionStatus?: string;
+  subscriptionExpiresAt?: string;
   establishmentName?: string;
 }): AuthUser {
   const role: UserRole = user.role || 'user';
@@ -109,11 +117,17 @@ function mapUser(user: {
     id: user.id,
     name: user.name,
     email: user.email,
-    avatar: user.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200',
+    avatar: user.avatar || '',
+    bio: user.bio,
     city: user.city,
     role,
     userType: user.userType || computedUserType,
     partnerTier: user.partnerTier || 'standard',
+    partnerVerificationStatus: user.partnerVerificationStatus,
+    partnerVerifiedAt: user.partnerVerifiedAt ?? null,
+    isEmailVerified: user.isEmailVerified,
+    subscriptionStatus: user.subscriptionStatus,
+    subscriptionExpiresAt: user.subscriptionExpiresAt,
     establishmentName: user.establishmentName || '',
     permissions,
   };
@@ -123,12 +137,21 @@ async function persistSession(token: string | null, refresh: string | null, user
   if (!token || !refresh) throw new Error('Le serveur a renvoyé une session incomplète.');
   accessToken = token;
   refreshToken = refresh;
-  if (token) await Storage.setItem(STORAGE_KEYS.ACCESS_TOKEN, token);
-  if (refresh) await Storage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refresh);
-  await Storage.setJson(STORAGE_KEYS.CURRENT_USER, user);
+  await Promise.all([
+    Storage.setItem(STORAGE_KEYS.ACCESS_TOKEN, token),
+    Storage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refresh),
+    Storage.setJson(STORAGE_KEYS.CURRENT_USER, user),
+  ]);
+}
+
+async function completeAuthSession(payload: any): Promise<AuthUser> {
+  const mappedUser = mapUser(payload.user);
+  await persistSession(payload.accessToken || payload.token, payload.refreshToken || null, mappedUser);
+  return mappedUser;
 }
 
 export async function fetchWithSessionRefresh(url: string, options: RequestInit = {}): Promise<Response> {
+  const hadSession = Boolean(accessToken || refreshToken);
   const send = (token: string | null) => {
     const headers = new Headers(options.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -141,11 +164,10 @@ export async function fetchWithSessionRefresh(url: string, options: RequestInit 
       const freshToken = await refreshAccessToken();
       if (freshToken) {
         response = await send(freshToken);
-      } else {
+      } else if (!refreshToken) {
         notifySessionExpired();
       }
-    } else {
-      // Aucun token ou session invalide : notifier l'application pour déconnexion propre
+    } else if (hadSession) {
       notifySessionExpired();
     }
   }
@@ -164,7 +186,6 @@ async function fetchAuthWithFallback(endpoint: string, options: RequestInit = {}
   } catch (primaryErr: any) {
     console.warn(`[authService] Échec URL principale (${primaryUrl}):`, primaryErr.message);
 
-    // Fallbacks dynamiques issus de apiConfig.ts (sans IP codée en dur ici)
     const fallbackUrls = getFallbackApiUrls().filter((url) => `${url}${endpoint}` !== primaryUrl);
 
     for (const fallbackBase of fallbackUrls) {
@@ -186,6 +207,22 @@ async function fetchAuthWithFallback(endpoint: string, options: RequestInit = {}
   }
 }
 
+async function postAuthJson<T = any>(
+  endpoint: string,
+  body: Record<string, unknown>,
+  fallbackErrorMessage: string
+): Promise<T> {
+  const response = await fetchAuthWithFallback(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw await parseApiError(response, fallbackErrorMessage);
+  }
+  return (await response.json().catch(() => ({}))) as T;
+}
+
 export async function login(email: string, password: string): Promise<AuthUser> {
   requireNativeAuthentication();
   const normalizedEmail = (email || '').trim().toLowerCase();
@@ -195,7 +232,7 @@ export async function login(email: string, password: string): Promise<AuthUser> 
     body: JSON.stringify({ email: normalizedEmail, password }),
   });
 
-  const payload = await response.json();
+  const payload = await response.json().catch(() => ({}));
   if (payload.mfaRequired && payload.challengeId) {
     throw new AdminMfaRequiredError(payload.challengeId, payload.maskedEmail || 'votre adresse email', payload.devOtp);
   }
@@ -203,104 +240,56 @@ export async function login(email: string, password: string): Promise<AuthUser> 
     throw new Error(payload.message || 'Erreur lors de la connexion.');
   }
 
-  const token = payload.accessToken || payload.token;
-  const refresh = payload.refreshToken || null;
-  const mappedUser = mapUser(payload.user);
-
-  await persistSession(token, refresh, mappedUser);
-  return mappedUser;
+  return completeAuthSession(payload);
 }
 
 export async function verifyAdminMfa(challengeId: string, code: string): Promise<AuthUser> {
   requireNativeAuthentication();
-  const response = await fetchAuthWithFallback('/auth/admin/mfa/verify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challengeId, otp: code }),
-  });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.message || 'Impossible de vérifier le code administrateur.');
-  const mappedUser = mapUser(payload.user);
-  await persistSession(payload.accessToken || payload.token, payload.refreshToken || null, mappedUser);
-  return mappedUser;
+  const payload = await postAuthJson(
+    '/auth/admin/mfa/verify',
+    { challengeId, otp: code },
+    'Impossible de vérifier le code administrateur.'
+  );
+  return completeAuthSession(payload);
 }
 
-export async function register(
-  name: string,
-  email: string,
-  password: string
-): Promise<AuthUser> {
+export async function register(name: string, email: string, password: string): Promise<AuthUser> {
   requireNativeAuthentication();
-  const response = await fetchAuthWithFallback('/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, email, password }),
-  });
-
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || "Erreur lors de l'inscription.");
-  }
-
-  const token = payload.accessToken || payload.token;
-  const refresh = payload.refreshToken || null;
-  const mappedUser = mapUser(payload.user);
-
-  await persistSession(token, refresh, mappedUser);
-  return mappedUser;
+  const payload = await postAuthJson(
+    '/auth/register',
+    { name, email, password },
+    "Erreur lors de l'inscription."
+  );
+  return completeAuthSession(payload);
 }
 
 export async function loginWithGoogle(idToken: string): Promise<AuthUser> {
   requireNativeAuthentication();
   if (!idToken?.trim()) throw new Error('Un jeton Google vérifié est obligatoire.');
-  const response = await fetchAuthWithFallback('/auth/google', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken }),
-  });
-
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || 'Erreur lors de la connexion Google.');
-  }
-
-  const token = payload.accessToken || payload.token;
-  const refresh = payload.refreshToken || null;
-  const mappedUser = mapUser(payload.user);
-
-  await persistSession(token, refresh, mappedUser);
-  return mappedUser;
+  const payload = await postAuthJson(
+    '/auth/google',
+    { idToken },
+    'Erreur lors de la connexion Google.'
+  );
+  return completeAuthSession(payload);
 }
 
 export async function forgotPassword(
   email: string
 ): Promise<{ message: string; devOtp?: string }> {
-  const response = await fetchAuthWithFallback('/auth/forgot-password', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || "Impossible d'envoyer le code de réinitialisation.");
-  }
-  return payload;
+  return postAuthJson(
+    '/auth/forgot-password',
+    { email },
+    "Impossible d'envoyer le code de réinitialisation."
+  );
 }
 
-export async function verifyResetOtp(
-  email: string,
-  otp: string
-): Promise<{ message: string }> {
-  const response = await fetchAuthWithFallback('/auth/verify-reset-otp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, otp }),
-  });
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || 'Code de vérification invalide ou expiré.');
-  }
-  return payload;
+export async function verifyResetOtp(email: string, otp: string): Promise<{ message: string }> {
+  return postAuthJson(
+    '/auth/verify-reset-otp',
+    { email, otp },
+    'Code de vérification invalide ou expiré.'
+  );
 }
 
 export async function resetPassword(
@@ -308,16 +297,11 @@ export async function resetPassword(
   otp: string,
   newPassword: string
 ): Promise<{ message: string }> {
-  const response = await fetchAuthWithFallback('/auth/reset-password', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, otp, newPassword }),
-  });
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || 'Impossible de réinitialiser le mot de passe.');
-  }
-  return payload;
+  return postAuthJson(
+    '/auth/reset-password',
+    { email, otp, newPassword },
+    'Impossible de réinitialiser le mot de passe.'
+  );
 }
 
 export async function sendPartnerOtp(data: {
@@ -329,16 +313,11 @@ export async function sendPartnerOtp(data: {
   plan?: 'standard' | 'pro' | 'premium';
 }): Promise<{ message: string; devOtp?: string }> {
   requireNativeAuthentication();
-  const response = await fetchAuthWithFallback('/auth/partner/send-otp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || "Impossible d'envoyer le code partenaire.");
-  }
-  return payload;
+  return postAuthJson(
+    '/auth/partner/send-otp',
+    data,
+    "Impossible d'envoyer le code partenaire."
+  );
 }
 
 export async function verifyPartnerOtp(data: {
@@ -347,20 +326,12 @@ export async function verifyPartnerOtp(data: {
   password: string;
 }): Promise<AuthUser> {
   requireNativeAuthentication();
-  const response = await fetchAuthWithFallback('/auth/partner/verify-otp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.message || 'Code OTP invalide ou expiré.');
-  }
-  const token = payload.accessToken || payload.token;
-  const refresh = payload.refreshToken || null;
-  const mappedUser = mapUser(payload.user);
-  await persistSession(token, refresh, mappedUser);
-  return mappedUser;
+  const payload = await postAuthJson(
+    '/auth/partner/verify-otp',
+    data,
+    'Code OTP invalide ou expiré.'
+  );
+  return completeAuthSession(payload);
 }
 
 export async function refreshAccessToken(): Promise<string | null> {
@@ -376,9 +347,12 @@ export async function refreshAccessToken(): Promise<string | null> {
         body: JSON.stringify({ refreshToken }),
       }, 8000);
 
-      const payload = await response.json();
-      if (!response.ok || !payload.accessToken || !payload.refreshToken) {
+      const payload = await response.json().catch(() => ({}));
+      if (response.status === 401 || response.status === 403) {
         await logout();
+        return null;
+      }
+      if (!response.ok || !payload.accessToken || !payload.refreshToken) {
         return null;
       }
 
@@ -393,7 +367,7 @@ export async function refreshAccessToken(): Promise<string | null> {
 
       return accessToken;
     } catch {
-      await logout();
+      // Ne jamais déconnecter l'utilisateur sur simple panne réseau ou timeout
       return null;
     } finally {
       refreshInFlight = null;
@@ -418,9 +392,11 @@ export async function logout(): Promise<void> {
 
   accessToken = null;
   refreshToken = null;
-  await Storage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-  await Storage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-  await Storage.removeItem(STORAGE_KEYS.CURRENT_USER);
+  await Promise.all([
+    Storage.removeItem(STORAGE_KEYS.ACCESS_TOKEN),
+    Storage.removeItem(STORAGE_KEYS.REFRESH_TOKEN),
+    Storage.removeItem(STORAGE_KEYS.CURRENT_USER),
+  ]);
 }
 
 /**
@@ -443,14 +419,11 @@ export async function updateUserAvatar(newAvatarUrl: string): Promise<AuthUser |
       try {
         const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/auth/profile`, {
           method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`,
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ avatar: newAvatarUrl }),
         });
         if (response.ok) {
-          const resData = await response.json();
+          const resData = await response.json().catch(() => ({}));
           if (resData.user) {
             const freshMapped = mapUser(resData.user);
             await Storage.setJson(STORAGE_KEYS.CURRENT_USER, freshMapped);
@@ -484,16 +457,16 @@ export async function updateUserProfile(updates: {
 
   const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/auth/profile`, {
     method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
   });
 
+  if (!response.ok) {
+    throw await parseApiError(response, 'Impossible de mettre à jour le profil.');
+  }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.user) {
-    throw new Error(data.message || 'Impossible de mettre à jour le profil.');
+  if (!data.user) {
+    throw new Error('Réponse de profil invalide.');
   }
 
   const mapped = mapUser(data.user);
@@ -514,17 +487,14 @@ export async function changeUserPassword(
 
   const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/auth/change-password`, {
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentPassword, newPassword }),
   });
 
-  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.message || 'Impossible de modifier le mot de passe.');
+    throw await parseApiError(response, 'Impossible de modifier le mot de passe.');
   }
+  const data = await response.json().catch(() => ({}));
   return { success: true, message: data.message || 'Mot de passe mis à jour avec succès.' };
 }
 
@@ -539,17 +509,14 @@ export async function fetchCurrentUserProfile(): Promise<AuthUser | null> {
   try {
     const response = await fetchWithSessionRefresh(`${getApiBaseUrl()}/auth/me`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
 
     if (!response.ok) {
       return null;
     }
 
-    const payload = await response.json();
+    const payload = await response.json().catch(() => ({}));
     if (payload.success && payload.user) {
       const mapped = mapUser(payload.user);
       await Storage.setJson(STORAGE_KEYS.CURRENT_USER, mapped);
@@ -560,6 +527,3 @@ export async function fetchCurrentUserProfile(): Promise<AuthUser | null> {
   }
   return null;
 }
-
-
-
