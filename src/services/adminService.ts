@@ -37,9 +37,17 @@ export interface AdminChatAnalytics {
     totalTokens: number;
     estimatedCostUsd: number;
     avgLatencyMs: number;
+    p50LatencyMs?: number;
     p95LatencyMs: number;
     ragCacheHits: number;
     zeroResultsRate: number;
+  };
+  telemetryHealth?: {
+    recorded: number;
+    dropped: number;
+    retried: number;
+    lastError: string | null;
+    lastDropAt: string | null;
   };
   providers: Array<{ provider: string; calls: number; totalTokens: number; estimatedCostUsd: number }>;
   domains: Array<{ domain: string; turns: number; zeroResults: number; zeroResultsRate: number; avgLatencyMs: number }>;
@@ -50,12 +58,60 @@ export interface AdminChatIssueItem {
   id: string;
   kind: string;
   query: string;
+  reason?: string;
   intent: string;
   domain?: string;
   lang: string;
+  turnId?: string | null;
+  traceId?: string | null;
+  requestId?: string | null;
   ragFallbackReason?: string | null;
   resultsCount?: number;
   createdAt: string;
+}
+
+export interface AdminChatTraceDetail {
+  trace: {
+    traceId?: string;
+    turnId?: string;
+    requestId?: string;
+    sessionId?: string;
+    intent?: string;
+    domain?: string;
+    source?: string;
+    lang?: string;
+    sanitizedQuery?: string;
+    latencyMs?: number;
+    ragFallbackReason?: string | null;
+    guardFlags?: string[];
+    spans?: {
+      understandingMs?: number;
+      memoryMs?: number;
+      explorerMs?: number;
+      totalMs?: number;
+    } | null;
+    llmCalls?: Array<{
+      stage?: string;
+      provider?: string;
+      model?: string;
+      promptTokens?: number;
+      completionTokens?: number;
+      estimatedCostUsd?: number;
+    }>;
+    recommendationTrace?: {
+      selectedActivityIds?: string[];
+      resultsCount?: number;
+      relaxedFields?: string[];
+      constraints?: Record<string, any>;
+    } | null;
+    createdAt?: string;
+  };
+  feedbacks: Array<{
+    _id?: string;
+    rating?: string;
+    reason?: string;
+    createdAt?: string;
+  }>;
 }
 
 export async function fetchAdminChatAnalytics(range: '24h' | '7d' | '30d' = '7d'): Promise<AdminChatAnalytics> {
@@ -79,6 +135,16 @@ export async function fetchAdminChatIssues(
   const data = await response.json();
   if (!response.ok || !data.success) throw new Error(data.message || 'Impossible de charger les problèmes chatbot.');
   return data;
+}
+
+export async function fetchAdminChatTrace(traceOrTurnId: string): Promise<AdminChatTraceDetail> {
+  const response = await fetchWithSessionRefresh(
+    `${getApiBaseUrl()}/admin/chat/traces/${encodeURIComponent(traceOrTurnId)}`,
+    { headers: getHeaders() }
+  );
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.message || 'Trace introuvable.');
+  return { trace: data.trace, feedbacks: data.feedbacks || [] };
 }
 
 export async function fetchReviewsForModeration(page = 1): Promise<{ reviews: AdminReviewItem[]; total: number; totalPages: number }> {
