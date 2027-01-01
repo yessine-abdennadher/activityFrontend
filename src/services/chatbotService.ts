@@ -307,6 +307,7 @@ export const chatbotService = {
       buildHeaders: (sess, extra = {}) => ({
         'x-chat-session-token': sess.sessionToken,
         'Idempotency-Key': idemKey,
+        'X-Request-Id': idemKey,
         ...extra,
       }),
     };
