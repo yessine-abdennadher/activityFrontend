@@ -443,5 +443,30 @@ export const chatbotService = {
       await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_TOKEN, resolvedToken);
     }
   },
+
+  async getMemories(): Promise<Array<{ key: string; value: any; category?: string; updatedAt?: string }>> {
+    const res = await apiChatFetch('/chat/memory', { method: 'GET' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.memories) ? data.memories : [];
+  },
+
+  async saveMemory(key: string, value: any, category = 'preference'): Promise<boolean> {
+    const res = await apiChatFetch('/chat/memory', {
+      method: 'PUT',
+      body: JSON.stringify({ key, value, category }),
+    });
+    return res.ok;
+  },
+
+  async deleteMemory(key: string): Promise<boolean> {
+    const res = await apiChatFetch(`/chat/memory/${encodeURIComponent(key)}`, { method: 'DELETE' });
+    return res.ok;
+  },
+
+  async clearMemories(): Promise<boolean> {
+    const res = await apiChatFetch('/chat/memory', { method: 'DELETE' });
+    return res.ok;
+  },
 };
 

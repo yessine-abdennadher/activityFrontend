@@ -121,12 +121,11 @@ export function useChatbot(): UseChatbotReturn {
             time: timeStr,
           },
         ]);
-        setActiveSuggestions([
-          'Gremda',
-          'Chihia',
-          'Sakiet Ezzit',
-          'Centre-ville',
-        ]);
+        setActiveSuggestions(
+          location.city
+            ? [location.city, 'Cafés', 'Restaurants', 'Promos']
+            : ['Autour de moi', 'Cafés', 'Restaurants', 'Promos']
+        );
       } finally {
         if (isSubscribed) {
           setIsTyping(false);

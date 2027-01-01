@@ -16,6 +16,7 @@ import { useTranslation } from '../hooks/useTranslation';
 import { AvatarPickerModal } from '../components/profile/AvatarPickerModal';
 import { PalettePickerModal } from '../components/profile/PalettePickerModal';
 import { EditProfileModal } from '../components/profile/EditProfileModal';
+import { ChatMemorySettingsModal } from '../components/chatbot/ui/ChatMemorySettingsModal';
 import { ScrollableModal } from '../components/ui/ScrollableModal';
 import { APP_PALETTES } from '../theme/palettes';
 import { updateUserAvatar } from '../services/authService';
@@ -55,6 +56,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [palettePickerVisible, setPalettePickerVisible] = useState(false);
   const [editProfileVisible, setEditProfileVisible] = useState(false);
   const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
+  const [chatMemoryVisible, setChatMemoryVisible] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [locationServicesEnabled, setLocationServicesEnabled] = useState(true);
 
@@ -534,6 +536,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </TouchableOpacity>
           )}
 
+          {/* Mémoire KharjaBot */}
+          {currentUser && (
+            <TouchableOpacity
+              style={[
+                styles.settingRow,
+                {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.cardBorder,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                },
+              ]}
+              onPress={() => setChatMemoryVisible(true)}
+              activeOpacity={0.75}
+            >
+              <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+                <Ionicons name="hardware-chip-outline" size={22} color={theme.primary} />
+                <Text style={[styles.settingText, { color: theme.textMain }]}>
+                  {language === 'ar'
+                    ? 'ذاكرة المساعد الذكي'
+                    : language === 'en'
+                    ? 'Assistant memory'
+                    : 'Mémoire de KharjaBot'}
+                </Text>
+              </View>
+              <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textSub} />
+            </TouchableOpacity>
+          )}
+
           {/* Politique de confidentialité */}
           <TouchableOpacity
             style={[
@@ -583,6 +613,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </View>
 
       {/* Modal de sélection d'avatar pour l'utilisateur */}
+      <ChatMemorySettingsModal
+        visible={chatMemoryVisible}
+        onClose={() => setChatMemoryVisible(false)}
+      />
       <AvatarPickerModal
         visible={avatarPickerVisible}
         currentAvatar={currentUser?.avatar}
