@@ -36,7 +36,7 @@ export const ChatbotCardsCarousel: React.FC<ChatbotCardsCarouselProps> = ({
         overScrollMode="never"
         bounces={false}
         nestedScrollEnabled={true}
-        snapToInterval={242}
+        snapToInterval={280}
         decelerationRate="fast"
         contentContainerStyle={styles.content}
       >

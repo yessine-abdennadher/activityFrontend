@@ -379,11 +379,11 @@ export const chatbotService = {
       const capped = updatedList.slice(0, 30);
       await Storage.setItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY, JSON.stringify(capped));
 
-      // Stocker le sessionToken uniquement dans SecureStore (jamais en clair dans AsyncStorage)
+      // Stocker au maximum les 10 tokens les plus récents dans SecureStore (limite 2048 octets)
       if (item.sessionToken) {
         const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
         tokenMap[item.sessionId] = item.sessionToken;
-        const activeIds = new Set(capped.map((h) => h.sessionId));
+        const activeIds = new Set(capped.slice(0, 10).map((h) => h.sessionId));
         const pruned: Record<string, string> = {};
         for (const [sid, tok] of Object.entries(tokenMap)) {
           if (activeIds.has(sid) && tok) pruned[sid] = tok;

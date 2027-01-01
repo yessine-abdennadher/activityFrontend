@@ -59,6 +59,8 @@ export interface ChatCardItem {
     date?: string;
     time?: string;
     category?: string;
+    price?: number | null;
+    description?: string;
   }>;
 }
 
