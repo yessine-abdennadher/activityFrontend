@@ -19,7 +19,7 @@ interface ChatbotMessageListProps {
   scrollViewRef: React.RefObject<any>;
   onSelectActivityId?: (id: string) => void;
   onNavigateToHome?: () => void;
-  onRetry?: (text: string) => void;
+  onRetry?: (text: string, retryIdemKey?: string) => void;
   onSendPrompt?: (text: string) => void;
   favoriteIds?: string[];
   onToggleFavorite?: (id: string) => void;

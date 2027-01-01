@@ -112,6 +112,19 @@ function parseSseEvents(rawText: string): Array<{ event: string; data: any }> {
 
 const MAX_HISTORY_CONVERSATIONS = 10;
 
+function isTrustedFallbackUrl(candidate: string, activeBaseUrl: string): boolean {
+  try {
+    const parsed = new URL(candidate);
+    const active = new URL(activeBaseUrl);
+    if (parsed.origin === active.origin) return true;
+    const isProd = typeof __DEV__ !== 'undefined' ? !__DEV__ : process.env.NODE_ENV === 'production';
+    if (isProd) return parsed.protocol === 'https:';
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 async function apiChatFetch(
   path: string,
   options: RequestInit = {}
@@ -128,18 +141,18 @@ async function apiChatFetch(
 
   const activeBaseUrl = getApiBaseUrl();
 
-  const timeoutMs = path === '/chat/send' ? 18000 : 8000;
+  const timeoutMs = path === '/chat/send' || path === '/chat/send/stream' ? 18000 : 8000;
   try {
     const url = `${activeBaseUrl}${path}`;
     const response = await fetchWithTimeout(url, { ...options, headers }, timeoutMs);
     return response;
   } catch (err: any) {
-    if (isTimeoutError(err)) {
+    if (err?.name === 'AbortError' || isTimeoutError(err)) {
       throw err;
     }
     const fallbacks = getFallbackApiUrls();
     for (const candidate of fallbacks) {
-      if (candidate === activeBaseUrl) continue;
+      if (candidate === activeBaseUrl || !isTrustedFallbackUrl(candidate, activeBaseUrl)) continue;
       try {
         const testUrl = `${candidate}${path}`;
         const res = await fetchWithTimeout(testUrl, { ...options, headers }, 3000);

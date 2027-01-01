@@ -31,7 +31,7 @@ interface ChatbotMessageBubbleProps {
   message: ChatbotMessage;
   onSelectActivityId?: (id: string) => void;
   onNavigateToHome?: () => void;
-  onRetry?: (text: string) => void;
+  onRetry?: (text: string, retryIdemKey?: string) => void;
   onSendPrompt?: (text: string) => void;
   favoriteIds?: string[];
   onToggleFavorite?: (id: string) => void;
@@ -217,7 +217,7 @@ export const ChatbotMessageBubble: React.FC<ChatbotMessageBubbleProps> = ({
             {message.isError && message.retryText && onRetry && (
               <TouchableOpacity
                 style={[styles.actionCta, { backgroundColor: '#EF4444', marginTop: 8 }]}
-                onPress={() => onRetry(message.retryText!)}
+                onPress={() => onRetry(message.retryText!, message.retryIdemKey)}
                 activeOpacity={0.85}
               >
                 <Ionicons name="refresh-outline" size={14} color="#FFFFFF" />

@@ -10,12 +10,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePreferences } from '../../../context/AppPreferencesContext';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { getAppFont } from '../../../theme/typography';
+import { WIN_COLORS } from '../../../theme/colors';
 
 interface ChatbotInputBarProps {
   value: string;
   onChangeText: (text: string) => void;
   onSend: () => void;
   disabled?: boolean;
+  isGenerating?: boolean;
+  onCancel?: () => void;
 }
 
 export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
@@ -23,6 +26,8 @@ export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
   onChangeText,
   onSend,
   disabled = false,
+  isGenerating = false,
+  onCancel,
 }) => {
   const { theme, isDark, language } = usePreferences();
   const { t } = useTranslation();
@@ -75,25 +80,37 @@ export const ChatbotInputBar: React.FC<ChatbotInputBarProps> = ({
         />
       </View>
 
-      <TouchableOpacity
-        onPress={onSend}
-        disabled={!canSend}
-        style={[
-          styles.sendButton,
-          {
-            backgroundColor: canSend ? theme.primary : isDark ? '#334155' : '#CBD5E1',
-          },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Envoyer le message"
-        activeOpacity={0.8}
-      >
-        <Ionicons
-          name="arrow-up"
-          size={20}
-          color="#FFFFFF"
-        />
-      </TouchableOpacity>
+      {isGenerating && onCancel ? (
+        <TouchableOpacity
+          onPress={onCancel}
+          style={[styles.sendButton, { backgroundColor: WIN_COLORS.danger }]}
+          accessibilityRole="button"
+          accessibilityLabel="Arrêter la génération"
+          activeOpacity={0.8}
+        >
+          <Ionicons name="stop" size={18} color="#FFFFFF" />
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          onPress={onSend}
+          disabled={!canSend}
+          style={[
+            styles.sendButton,
+            {
+              backgroundColor: canSend ? theme.primary : isDark ? '#334155' : '#CBD5E1',
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Envoyer le message"
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="arrow-up"
+            size={20}
+            color="#FFFFFF"
+          />
+        </TouchableOpacity>
+      )}
     </View>
   );
 };

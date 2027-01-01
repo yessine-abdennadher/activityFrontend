@@ -34,6 +34,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
     setInputVal,
     activeSuggestions,
     sendMessage,
+    cancelGeneration,
     resetChat,
     historyVisible,
     conversations,
@@ -119,7 +120,7 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
             });
           }
         }}
-        onRetry={(txt) => sendMessage(txt)}
+        onRetry={(txt, idemKey) => sendMessage(txt, idemKey)}
         onSendPrompt={(txt) => sendMessage(txt)}
       />
 
@@ -136,6 +137,8 @@ export const ChatbotScreenTab: React.FC<ChatbotScreenProps> = ({
         onChangeText={setInputVal}
         onSend={() => sendMessage()}
         disabled={isTyping || isOffline}
+        isGenerating={isTyping}
+        onCancel={cancelGeneration}
       />
 
       {/* ── Tiroir / Modal d'Historique des Discussions (ScrollableModal) ── */}
