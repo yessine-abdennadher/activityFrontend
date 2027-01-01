@@ -91,6 +91,7 @@ export interface ChatbotMessage {
   actionButtons?: ChatActionButton[];
   isError?: boolean;
   retryText?: string;
+  retryIdemKey?: string;
   showExploreAction?: boolean;
 }
 
@@ -108,7 +109,8 @@ export interface UseChatbotReturn {
   inputVal: string;
   setInputVal: (val: string) => void;
   activeSuggestions: string[];
-  sendMessage: (textToSend?: string) => Promise<void>;
+  sendMessage: (textToSend?: string, retryIdemKey?: string) => Promise<void>;
+  cancelGeneration: () => void;
   resetChat: () => Promise<void>;
   historyVisible: boolean;
   conversations: ChatHistoryItem[];
@@ -119,5 +121,5 @@ export interface UseChatbotReturn {
   resumeDiscussion: (item: ChatHistoryItem) => Promise<void>;
   deleteDiscussion: (id: string) => Promise<void>;
   clearHistory: () => Promise<void>;
-  submitFeedback: (messageId: string, rating: 'up' | 'down') => void;
+  submitFeedback: (messageId: string, rating: 'up' | 'down') => Promise<boolean>;
 }

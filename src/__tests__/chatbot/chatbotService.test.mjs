@@ -48,7 +48,8 @@ test('G3 - chatbotService: Idempotency-Key, recréation sur 404, AbortError imm�
     assert.equal(sendCalls.length, 2);
     assert.ok(sendCalls[0].headers['idempotency-key'] || sendCalls[0].headers['Idempotency-Key'], 'Idempotency-Key doit être envoyé');
 
-    await chatbotService.submitFeedback('srv-msg-99', 'up');
+    const fbOk = await chatbotService.submitFeedback('srv-msg-99', 'up');
+    assert.equal(fbOk, true);
     const fbCall = calls.find((c) => c.url.endsWith('/chat/feedback'));
     assert.ok(fbCall);
     assert.equal(fbCall.body.messageId, 'srv-msg-99');
@@ -66,6 +67,45 @@ test('G3 - chatbotService: Idempotency-Key, recréation sur 404, AbortError imm�
       (err) => err?.code === 'TIMEOUT' || /expiré|Aborted/.test(String(err?.message || ''))
     );
     assert.equal(fetchCountOnAbort, 1);
+
+    // Test streaming SSE + deleteConversation serveur
+    const chunks = [];
+    let deleteCalled = false;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).endsWith('/chat/send/stream')) {
+        const sse = [
+          'event: start\ndata: {"sessionId":"new-sess"}\n\n',
+          'event: chunk\ndata: {"delta":"Bonjour "}\n\n',
+          'event: chunk\ndata: {"delta":"Sfax"}\n\n',
+          'event: done\ndata: {"success":true,"reply":{"_id":"stream-1","sender":"bot","text":"Bonjour Sfax","suggestions":["Cafés"]}}\n\n',
+        ].join('');
+        return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      if (String(url).includes('/chat/session/new-sess') && init?.method === 'DELETE') {
+        deleteCalled = true;
+        return new Response(JSON.stringify({ success: true, deleted: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const streamReply = await chatbotService.sendMessageStream('Salam', {
+      lang: 'fr',
+      idempotencyKey: 'fixed-idem-1',
+      onChunk: (d) => chunks.push(d),
+    });
+    assert.equal(streamReply._id, 'stream-1');
+    assert.deepEqual(chunks, ['Bonjour ', 'Sfax']);
+
+    await chatbotService.saveDiscussionToHistory({
+      sessionId: 'new-sess',
+      sessionToken: 'new-tok',
+      messages: [{ id: 'm1', sender: 'user', text: 'Salam', time: '12:00' }],
+    });
+    await chatbotService.deleteConversation('new-sess');
+    assert.equal(deleteCalled, true);
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -400,6 +400,10 @@ export async function logout(): Promise<void> {
     Storage.removeItem(STORAGE_KEYS.ACCESS_TOKEN),
     Storage.removeItem(STORAGE_KEYS.REFRESH_TOKEN),
     Storage.removeItem(STORAGE_KEYS.CURRENT_USER),
+    Storage.removeItem(STORAGE_KEYS.CHAT_SESSION_ID),
+    Storage.removeItem(STORAGE_KEYS.CHAT_SESSION_TOKEN),
+    Storage.removeItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY),
+    Storage.removeItem(STORAGE_KEYS.CHAT_HISTORY_TOKENS),
   ]);
 }
 

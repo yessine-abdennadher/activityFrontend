@@ -69,8 +69,48 @@ export interface ChatHistoryItem {
 function fetchWithTimeout(url: string, opts: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetchWithSessionRefresh(url, { ...opts, signal: controller.signal }, timeoutMs).finally(() => clearTimeout(timer));
+  const externalSignal = opts.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timer);
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  return fetchWithSessionRefresh(url, { ...opts, signal: controller.signal }, timeoutMs).finally(() => {
+    clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+  });
 }
+
+function parseSseEvents(rawText: string): Array<{ event: string; data: any }> {
+  const events: Array<{ event: string; data: any }> = [];
+  const blocks = rawText.split(/\r?\n\r?\n/);
+  for (const block of blocks) {
+    if (!block.trim()) continue;
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (dataLines.length === 0) continue;
+    const joined = dataLines.join('\n');
+    try {
+      events.push({ event: eventName, data: JSON.parse(joined) });
+    } catch {
+      events.push({ event: eventName, data: joined });
+    }
+  }
+  return events;
+}
+
+const MAX_HISTORY_CONVERSATIONS = 10;
 
 async function apiChatFetch(
   path: string,
@@ -217,12 +257,26 @@ export const chatbotService = {
   },
 
   /**
-   * Envoie un message utilisateur à KharjaBot et retourne la réponse générée.
+   * Prépare le contexte commun d'envoi (validation, session active, clé d'idempotence).
    */
-  async sendMessage(
+  async _prepareSend(
     text: string,
-    options?: { hasGps?: boolean; coords?: any; userCity?: string; lang?: string }
-  ): Promise<ChatbotReply> {
+    options?: {
+      hasGps?: boolean;
+      coords?: any;
+      userCity?: string;
+      lang?: string;
+      idempotencyKey?: string;
+      signal?: AbortSignal;
+    }
+  ): Promise<{
+    cleanText: string;
+    activeLang: string;
+    idemKey: string;
+    session: { sessionId: string; sessionToken: string };
+    buildBody: (sess: { sessionId: string; sessionToken: string }) => string;
+    buildHeaders: (sess: { sessionId: string; sessionToken: string }, extra?: Record<string, string>) => Record<string, string>;
+  }> {
     const cleanText = text.trim();
     if (!cleanText) {
       throw new Error('Le message ne peut pas être vide.');
@@ -230,19 +284,19 @@ export const chatbotService = {
 
     const activeLang = options?.lang || 'fr';
     const stored = await this.getStoredSession();
-    let session = stored
+    const session = stored
       ? { sessionId: stored.sessionId, sessionToken: stored.sessionToken }
       : await this.getOrCreateSession(activeLang, false, options);
 
-    const idemKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const postSend = (sess: { sessionId: string; sessionToken: string }) =>
-      apiChatFetch('/chat/send', {
-        method: 'POST',
-        headers: {
-          'x-chat-session-token': sess.sessionToken,
-          'Idempotency-Key': idemKey,
-        },
-        body: JSON.stringify({
+    const idemKey = options?.idempotencyKey || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+    return {
+      cleanText,
+      activeLang,
+      idemKey,
+      session,
+      buildBody: (sess) =>
+        JSON.stringify({
           sessionId: sess.sessionId,
           text: cleanText,
           hasGps: Boolean(options?.hasGps),
@@ -250,14 +304,41 @@ export const chatbotService = {
           userCity: options?.userCity || undefined,
           lang: activeLang,
         }),
+      buildHeaders: (sess, extra = {}) => ({
+        'x-chat-session-token': sess.sessionToken,
+        'Idempotency-Key': idemKey,
+        ...extra,
+      }),
+    };
+  },
+
+  /**
+   * Envoie un message utilisateur à KharjaBot et retourne la réponse générée.
+   */
+  async sendMessage(
+    text: string,
+    options?: {
+      hasGps?: boolean;
+      coords?: any;
+      userCity?: string;
+      lang?: string;
+      idempotencyKey?: string;
+      signal?: AbortSignal;
+    }
+  ): Promise<ChatbotReply> {
+    const ctx = await this._prepareSend(text, options);
+    const postSend = (sess: { sessionId: string; sessionToken: string }) =>
+      apiChatFetch('/chat/send', {
+        method: 'POST',
+        headers: ctx.buildHeaders(sess),
+        body: ctx.buildBody(sess),
+        signal: options?.signal,
       });
 
-    let res = await postSend(session);
-
-    // Si la session a expiré ou est introuvable côté serveur (404), recréer une session fraîche et retenter
+    let res = await postSend(ctx.session);
     if (res.status === 404) {
-      session = await this.getOrCreateSession(activeLang, true, options);
-      res = await postSend(session);
+      const renewed = await this.getOrCreateSession(ctx.activeLang, true, options);
+      res = await postSend(renewed);
     }
 
     if (!res.ok) {
@@ -273,19 +354,107 @@ export const chatbotService = {
     return data.reply as ChatbotReply;
   },
 
-  async submitFeedback(messageId: string, rating: 'up' | 'down', reason?: string): Promise<void> {
+  /**
+   * Envoie un message via SSE (/chat/send/stream) avec affichage progressif des fragments.
+   * Compatible ReadableStream (web / fetch streaming) et fallback texte SSE (Hermes / RN).
+   */
+  async sendMessageStream(
+    text: string,
+    options?: {
+      hasGps?: boolean;
+      coords?: any;
+      userCity?: string;
+      lang?: string;
+      idempotencyKey?: string;
+      signal?: AbortSignal;
+      onChunk?: (delta: string) => void;
+    }
+  ): Promise<ChatbotReply> {
+    const ctx = await this._prepareSend(text, options);
+    const postStream = (sess: { sessionId: string; sessionToken: string }) =>
+      apiChatFetch('/chat/send/stream', {
+        method: 'POST',
+        headers: ctx.buildHeaders(sess, { Accept: 'text/event-stream' }),
+        body: ctx.buildBody(sess),
+        signal: options?.signal,
+      });
+
+    let res = await postStream(ctx.session);
+    if (res.status === 404) {
+      const renewed = await this.getOrCreateSession(ctx.activeLang, true, options);
+      res = await postStream(renewed);
+    }
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.message || `Erreur serveur (${res.status})`);
+    }
+
+    const contentType = res.headers?.get?.('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data = await res.json();
+      if (!data.success || !data.reply) throw new Error('Réponse chatbot inattendue.');
+      return data.reply as ChatbotReply;
+    }
+
+    let finalReply: ChatbotReply | null = null;
+    const handleEvents = (events: Array<{ event: string; data: any }>) => {
+      for (const ev of events) {
+        if (ev.event === 'chunk' && typeof ev.data?.delta === 'string') {
+          options?.onChunk?.(ev.data.delta);
+        } else if (ev.event === 'done' && ev.data?.reply) {
+          finalReply = ev.data.reply as ChatbotReply;
+        } else if (ev.event === 'error') {
+          throw new Error(ev.data?.message || 'Erreur pendant le streaming.');
+        }
+      }
+    };
+
+    const reader = (res as any).body?.getReader?.();
+    if (reader && typeof TextDecoder !== 'undefined') {
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lastSep = buffer.lastIndexOf('\n\n');
+        if (lastSep !== -1) {
+          const ready = buffer.slice(0, lastSep + 2);
+          buffer = buffer.slice(lastSep + 2);
+          handleEvents(parseSseEvents(ready));
+        }
+      }
+      if (buffer.trim()) handleEvents(parseSseEvents(buffer));
+    } else {
+      const rawText = await res.text();
+      handleEvents(parseSseEvents(rawText));
+    }
+
+    if (!finalReply) {
+      throw new Error('Réponse streaming incomplète.');
+    }
+    return finalReply;
+  },
+
+  async submitFeedback(messageId: string, rating: 'up' | 'down', reason?: string): Promise<boolean> {
     const stored = await this.getStoredSession();
-    if (!stored) return;
-    await apiChatFetch('/chat/feedback', {
-      method: 'POST',
-      headers: { 'x-chat-session-token': stored.sessionToken },
-      body: JSON.stringify({
-        sessionId: stored.sessionId,
-        messageId,
-        rating,
-        reason,
-      }),
-    }).catch(() => {});
+    if (!stored) return false;
+    try {
+      const res = await apiChatFetch('/chat/feedback', {
+        method: 'POST',
+        headers: { 'x-chat-session-token': stored.sessionToken },
+        body: JSON.stringify({
+          sessionId: stored.sessionId,
+          messageId,
+          rating,
+          reason,
+        }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
   },
 
   /**
@@ -375,15 +544,14 @@ export const chatbotService = {
         updatedList = [historyEntry, ...history];
       }
 
-      // Limiter à 30 discussions max
-      const capped = updatedList.slice(0, 30);
+      // Aligner la limite d'historique sur la limite SecureStore (10 discussions + 10 tokens)
+      const capped = updatedList.slice(0, MAX_HISTORY_CONVERSATIONS);
       await Storage.setItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY, JSON.stringify(capped));
 
-      // Stocker au maximum les 10 tokens les plus récents dans SecureStore (limite 2048 octets)
       if (item.sessionToken) {
         const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
         tokenMap[item.sessionId] = item.sessionToken;
-        const activeIds = new Set(capped.slice(0, 10).map((h) => h.sessionId));
+        const activeIds = new Set(capped.map((h) => h.sessionId));
         const pruned: Record<string, string> = {};
         for (const [sid, tok] of Object.entries(tokenMap)) {
           if (activeIds.has(sid) && tok) pruned[sid] = tok;
@@ -396,7 +564,7 @@ export const chatbotService = {
   },
 
   /**
-   * Supprime une discussion spécifique de l'historique par son id ou sessionId.
+   * Supprime une discussion spécifique (localement + suppression serveur best-effort).
    */
   async deleteConversation(idOrSessionId: string): Promise<ChatHistoryItem[]> {
     try {
@@ -407,12 +575,24 @@ export const chatbotService = {
       const filtered = history.filter(
         (h) => h.id !== idOrSessionId && h.sessionId !== idOrSessionId
       );
-      await Storage.setItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY, JSON.stringify(filtered));
-      if (removed.length > 0) {
-        const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
-        for (const r of removed) delete tokenMap[r.sessionId];
-        await Storage.setJson(STORAGE_KEYS.CHAT_HISTORY_TOKENS, tokenMap);
+      const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
+      const activeSess = await this.getStoredSession();
+
+      for (const r of removed) {
+        const tok =
+          tokenMap[r.sessionId] ||
+          (activeSess?.sessionId === r.sessionId ? activeSess.sessionToken : '');
+        if (r.sessionId && tok) {
+          await apiChatFetch(`/chat/session/${encodeURIComponent(r.sessionId)}`, {
+            method: 'DELETE',
+            headers: { 'x-chat-session-token': tok },
+          }).catch(() => {});
+        }
+        delete tokenMap[r.sessionId];
       }
+
+      await Storage.setItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY, JSON.stringify(filtered));
+      await Storage.setJson(STORAGE_KEYS.CHAT_HISTORY_TOKENS, tokenMap);
       return filtered;
     } catch {
       return [];
@@ -420,12 +600,15 @@ export const chatbotService = {
   },
 
   /**
-   * Efface l'intégralité de l'historique des discussions.
+   * Efface l'intégralité de l'historique des discussions (local + serveur si connecté).
    */
   async clearAllConversations(): Promise<void> {
     try {
+      await apiChatFetch('/chat/sessions', { method: 'DELETE' }).catch(() => {});
       await Storage.removeItem(STORAGE_KEYS.CHAT_CONVERSATION_HISTORY);
       await Storage.removeItem(STORAGE_KEYS.CHAT_HISTORY_TOKENS);
+      await Storage.removeItem(STORAGE_KEYS.CHAT_SESSION_ID);
+      await Storage.removeItem(STORAGE_KEYS.CHAT_SESSION_TOKEN);
     } catch (e) {
       console.warn('[chatbotService] Erreur lors de la suppression de l\'historique:', e);
     }
@@ -433,20 +616,26 @@ export const chatbotService = {
 
   /**
    * Charge et restaure une discussion passée comme session active.
+   * Si aucun token n'existe pour cette session, efface l'ancien token actif pour éviter toute fuite inter-session.
    */
-  async resumeConversation(item: ChatHistoryItem): Promise<void> {
-    if (!item.sessionId) return;
+  async resumeConversation(item: ChatHistoryItem): Promise<{ sessionId: string; sessionToken: string }> {
+    if (!item.sessionId) return { sessionId: '', sessionToken: '' };
     await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_ID, item.sessionId);
     const tokenMap = (await Storage.getJson<Record<string, string>>(STORAGE_KEYS.CHAT_HISTORY_TOKENS)) || {};
     const resolvedToken = item.sessionToken || tokenMap[item.sessionId] || '';
     if (resolvedToken) {
       await Storage.setItem(STORAGE_KEYS.CHAT_SESSION_TOKEN, resolvedToken);
+    } else {
+      await Storage.removeItem(STORAGE_KEYS.CHAT_SESSION_TOKEN);
     }
+    return { sessionId: item.sessionId, sessionToken: resolvedToken };
   },
 
   async getMemories(): Promise<Array<{ key: string; value: any; category?: string; updatedAt?: string }>> {
     const res = await apiChatFetch('/chat/memory', { method: 'GET' });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      throw new Error(`Impossible de charger la mémoire (${res.status})`);
+    }
     const data = await res.json();
     return Array.isArray(data?.memories) ? data.memories : [];
   },

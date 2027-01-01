@@ -1,9 +1,10 @@
 /**
  * useChatbot.ts
  * Hook personnalisé reliant directement le frontend à l'API KharjaBot :
- * - Initialise la session auprès du backend (chargement du message d'accueil et des suggestions initiales réelles)
- * - Transmet les prompts et les suggestions sélectionnées
- * - Met à jour en direct les suggestions contextuelles retournées par le serveur
+ * - Initialise la session auprès du backend (message d'accueil + suggestions réelles)
+ * - Transmet les prompts en streaming SSE (/chat/send/stream) avec annulation et idempotence sur retry
+ * - Utilise un mapper unique restaurant toutes les métadonnées (cards, planSteps, actionButtons)
+ * - Garde les effets de bord (persistance historique) strictement hors des setters React
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -11,6 +12,33 @@ import { useTranslation } from '../../../hooks/useTranslation';
 import { useLocation } from '../../../context/LocationContext';
 import { chatbotService } from '../../../services/chatbotService';
 import type { ChatbotMessage, UseChatbotReturn, ChatHistoryItem } from '../types/chatbot.types';
+
+function formatTime(value?: string | number | Date): string {
+  const d = value ? new Date(value) : new Date();
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function mapRawMessage(m: any, idx: number, prefix: string): ChatbotMessage {
+  return {
+    id: String(m._id || m.id || `${prefix}-${idx}`),
+    sender: m.sender === 'user' ? 'user' : 'bot',
+    text: String(m.text || ''),
+    introText: m.introText || m.metadata?.introText,
+    time: typeof m.time === 'string' && m.time ? m.time : formatTime(m.timestamp),
+    suggestions: Array.isArray(m.suggestions) ? m.suggestions : undefined,
+    cards: m.cards || m.metadata?.cards,
+    planSteps: m.planSteps || m.metadata?.planSteps,
+    actionButtons: m.actionButtons || m.metadata?.actionButtons,
+  };
+}
+
+function makeIdempotencyKey(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export function useChatbot(): UseChatbotReturn {
   const { t, language } = useTranslation();
@@ -23,14 +51,35 @@ export function useChatbot(): UseChatbotReturn {
   const [historyVisible, setHistoryVisible] = useState(false);
   const [conversations, setConversations] = useState<ChatHistoryItem[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+
   const currentSessionRef = useRef<{ sessionId: string; sessionToken: string } | null>(null);
+  const messagesRef = useRef<ChatbotMessage[]>([]);
+  const localIdSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const initialLoadDone = useRef(false);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const nextLocalId = useCallback((prefix: string) => {
+    localIdSeqRef.current += 1;
+    return `${prefix}-${localIdSeqRef.current}`;
+  }, []);
 
   const hasGps = permissionStatus === 'granted' || location.source === 'gps';
   const locationRef = useRef({ hasGps, coords: location.coords, city: location.city });
   useEffect(() => {
     locationRef.current = { hasGps, coords: location.coords, city: location.city };
   }, [hasGps, location.coords, location.city]);
+
+  const defaultSuggestions = useCallback(
+    () =>
+      locationRef.current.city
+        ? [locationRef.current.city, 'Cafés', 'Restaurants', 'Promos']
+        : ['Autour de moi', 'Cafés', 'Restaurants', 'Promos'],
+    []
+  );
 
   // Initialisation dynamique de la session et des suggestions depuis le backend
   useEffect(() => {
@@ -41,7 +90,7 @@ export function useChatbot(): UseChatbotReturn {
       try {
         const sessionData = await chatbotService.getOrCreateSession(language, false, {
           hasGps,
-          userCity: location.city || 'Sfax',
+          userCity: location.city || undefined,
         });
         if (!isSubscribed) return;
 
@@ -51,81 +100,49 @@ export function useChatbot(): UseChatbotReturn {
         };
         setActiveConversationId(sessionData.sessionId);
 
-        // Chargement de l'historique des discussions sauvegardées
         try {
           const storedHistory = await chatbotService.getConversationHistory();
           if (isSubscribed) setConversations(storedHistory);
         } catch {}
 
         if (Array.isArray(sessionData.messages) && sessionData.messages.length > 0) {
-          const mapped: ChatbotMessage[] = sessionData.messages.map((m: any, idx: number) => {
-            const timeStr = m.timestamp
-              ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              : `${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2, '0')}`;
-
-            return {
-              id: m._id || m.id || `session-msg-${idx}-${Date.now()}`,
-              sender: m.sender || 'bot',
-              text: m.text,
-              introText: m.introText || m.metadata?.introText,
-              time: timeStr,
-              suggestions: m.suggestions,
-              cards: m.metadata?.cards,
-              planSteps: m.metadata?.planSteps,
-              actionButtons: m.metadata?.actionButtons,
-            };
-          });
-
+          const mapped = sessionData.messages.map((m, idx) =>
+            mapRawMessage(m, idx, `session-${sessionData.sessionId}`)
+          );
           setMessages(mapped);
 
-          // Récupère les suggestions réelles de la dernière réponse bot du backend
           if (Array.isArray(sessionData.suggestions) && sessionData.suggestions.length > 0) {
             setActiveSuggestions(sessionData.suggestions);
           } else {
             const lastBot = [...mapped].reverse().find((m) => m.sender === 'bot');
-            if (lastBot?.suggestions && lastBot.suggestions.length > 0) {
-              setActiveSuggestions(lastBot.suggestions);
-            }
+            setActiveSuggestions(lastBot?.suggestions || []);
           }
         } else {
-          // Si le backend n'a pas encore de messages, message d'accueil par défaut
-          const now = new Date();
-          const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
           setMessages([
             {
               id: 'welcome-init',
               sender: 'bot',
               text: t('chatbotWelcome'),
-              time: timeStr,
+              time: formatTime(),
             },
           ]);
-          if (sessionData.suggestions && sessionData.suggestions.length > 0) {
-            setActiveSuggestions(sessionData.suggestions);
-          } else {
-            setActiveSuggestions(
-              location.city
-                ? [location.city, 'Cafés', 'Restaurants', 'Promos']
-                : ['Autour de moi', 'Cafés', 'Restaurants', 'Promos']
-            );
-          }
+          setActiveSuggestions(
+            sessionData.suggestions && sessionData.suggestions.length > 0
+              ? sessionData.suggestions
+              : defaultSuggestions()
+          );
         }
       } catch {
         if (!isSubscribed) return;
-        const now = new Date();
-        const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
         setMessages([
           {
             id: 'welcome-fallback',
             sender: 'bot',
             text: t('chatbotWelcome'),
-            time: timeStr,
+            time: formatTime(),
           },
         ]);
-        setActiveSuggestions(
-          location.city
-            ? [location.city, 'Cafés', 'Restaurants', 'Promos']
-            : ['Autour de moi', 'Cafés', 'Restaurants', 'Promos']
-        );
+        setActiveSuggestions(defaultSuggestions());
       } finally {
         if (isSubscribed) {
           setIsTyping(false);
@@ -138,15 +155,21 @@ export function useChatbot(): UseChatbotReturn {
 
     return () => {
       isSubscribed = false;
+      abortControllerRef.current?.abort();
     };
-  }, [language, t]);
+  }, [language, t, hasGps, location.city, defaultSuggestions]);
+
+  const cancelGeneration = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsTyping(false);
+  }, []);
 
   const sendMessage = useCallback(
-    async (textToSend?: string) => {
+    async (textToSend?: string, retryIdemKey?: string) => {
       let rawText = (textToSend ?? inputVal).trim();
       if (!rawText || isTyping) return;
 
-      // Détection de l'action rapide d'activation GPS
       const isGpsActionChip =
         rawText.includes('Activer position') ||
         rawText.includes('Khaddem GPS') ||
@@ -159,31 +182,67 @@ export function useChatbot(): UseChatbotReturn {
         const granted = await requestGpsLocation();
         currentHasGps = granted;
         rawText = granted
-          ? (language === 'ar' ? 'أماكن قريبة مني' : language === 'en' ? 'Near me' : 'Sorties autour de moi')
-          : (language === 'ar' ? 'خروجات' : language === 'en' ? 'Outings' : 'Sorties');
+          ? language === 'ar'
+            ? 'أماكن قريبة مني'
+            : language === 'en'
+            ? 'Near me'
+            : 'Sorties autour de moi'
+          : language === 'ar'
+          ? 'خروجات'
+          : language === 'en'
+          ? 'Outings'
+          : 'Sorties';
       }
 
-      const now = new Date();
-      const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
-
+      const idemKey = retryIdemKey || makeIdempotencyKey();
       const userMsg: ChatbotMessage = {
-        id: `user-${Date.now()}`,
+        id: nextLocalId('user'),
         sender: 'user',
         text: rawText,
-        time: timeStr,
+        time: formatTime(),
       };
+      const streamBotId = nextLocalId('bot-stream');
+      let accumulatedText = '';
+      let streamBubbleAdded = false;
 
-      setMessages((prev) => [...prev, userMsg]);
+      const baseMessages = [...messagesRef.current, userMsg];
+      messagesRef.current = baseMessages;
+      setMessages(baseMessages);
       setInputVal('');
       setIsTyping(true);
 
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       try {
-        const reply = await chatbotService.sendMessage(rawText, {
+        const reply = await chatbotService.sendMessageStream(rawText, {
           hasGps: currentHasGps,
           coords: locationRef.current.coords,
-          userCity: locationRef.current.city || '',
+          userCity: locationRef.current.city || undefined,
           lang: language,
+          idempotencyKey: idemKey,
+          signal: controller.signal,
+          onChunk: (delta) => {
+            accumulatedText += delta;
+            if (!streamBubbleAdded) {
+              streamBubbleAdded = true;
+              const streamingMsg: ChatbotMessage = {
+                id: streamBotId,
+                sender: 'bot',
+                text: accumulatedText,
+                time: formatTime(),
+              };
+              const next = [...messagesRef.current, streamingMsg];
+              messagesRef.current = next;
+              setMessages(next);
+            } else {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === streamBotId ? { ...m, text: accumulatedText } : m))
+              );
+            }
+          },
         });
+
         const freshSess = await chatbotService.getStoredSession();
         if (freshSess) {
           currentSessionRef.current = {
@@ -192,50 +251,40 @@ export function useChatbot(): UseChatbotReturn {
           };
           setActiveConversationId(freshSess.sessionId);
         }
-        const replyNow = new Date();
-        const replyTimeStr = `${replyNow.getHours()}:${String(replyNow.getMinutes()).padStart(2, '0')}`;
 
-        const botMsg: ChatbotMessage = {
-          id: reply._id || reply.id || `bot-${Date.now()}`,
-          sender: 'bot',
-          text: reply.text,
-          introText: reply.metadata?.introText,
-          time: replyTimeStr,
-          suggestions: reply.suggestions,
-          cards: reply.metadata?.cards,
-          planSteps: reply.metadata?.planSteps,
-          actionButtons: reply.metadata?.actionButtons,
-        };
+        const botMsg = mapRawMessage(reply, messagesRef.current.length, 'bot');
+        const nextMsgs = streamBubbleAdded
+          ? messagesRef.current.map((m) => (m.id === streamBotId ? botMsg : m))
+          : [...baseMessages, botMsg];
+        messagesRef.current = nextMsgs;
+        setMessages(nextMsgs);
 
-        setMessages((prev) => {
-          const nextMsgs = [...prev, botMsg];
+        // Toujours synchroniser les suggestions avec la réponse courante
+        setActiveSuggestions(Array.isArray(reply.suggestions) ? reply.suggestions : []);
 
-          // Auto-sauvegarde de la conversation dans l'historique
-          if (currentSessionRef.current) {
-            chatbotService
-              .saveDiscussionToHistory({
-                sessionId: currentSessionRef.current.sessionId,
-                sessionToken: currentSessionRef.current.sessionToken,
-                messages: nextMsgs,
-                suggestions: reply.suggestions || [],
-              })
-              .then(async () => {
-                const fresh = await chatbotService.getConversationHistory();
-                setConversations(fresh);
-              })
-              .catch(() => {});
-          }
-
-          return nextMsgs;
-        });
-
-        // Connexion directe des suggestions renvoyées par le backend
-        if (Array.isArray(reply.suggestions) && reply.suggestions.length > 0) {
-          setActiveSuggestions(reply.suggestions);
+        // Effet de bord hors du setter React
+        if (currentSessionRef.current) {
+          chatbotService
+            .saveDiscussionToHistory({
+              sessionId: currentSessionRef.current.sessionId,
+              sessionToken: currentSessionRef.current.sessionToken,
+              messages: nextMsgs,
+              suggestions: Array.isArray(reply.suggestions) ? reply.suggestions : [],
+            })
+            .then(async () => {
+              const fresh = await chatbotService.getConversationHistory();
+              setConversations(fresh);
+            })
+            .catch(() => {});
         }
-      } catch {
-        const errNow = new Date();
-        const errTimeStr = `${errNow.getHours()}:${String(errNow.getMinutes()).padStart(2, '0')}`;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') {
+          if (streamBubbleAdded) {
+            setMessages((prev) => prev.filter((m) => m.id !== streamBotId));
+            messagesRef.current = messagesRef.current.filter((m) => m.id !== streamBotId);
+          }
+          return;
+        }
 
         const fallbackText =
           language === 'ar'
@@ -244,30 +293,37 @@ export function useChatbot(): UseChatbotReturn {
             ? 'Sorry, a connection issue occurred. Please try again!'
             : 'Désolé, une petite erreur de connexion est survenue. Peux-tu réessayer ?';
 
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `bot-err-${Date.now()}`,
-            sender: 'bot',
-            text: fallbackText,
-            time: errTimeStr,
-            isError: true,
-            retryText: rawText,
-          },
-        ]);
+        const errMsg: ChatbotMessage = {
+          id: nextLocalId('bot-err'),
+          sender: 'bot',
+          text: fallbackText,
+          time: formatTime(),
+          isError: true,
+          retryText: rawText,
+          retryIdemKey: idemKey,
+        };
+        const nextMsgs = streamBubbleAdded
+          ? messagesRef.current.map((m) => (m.id === streamBotId ? errMsg : m))
+          : [...baseMessages, errMsg];
+        messagesRef.current = nextMsgs;
+        setMessages(nextMsgs);
       } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         setIsTyping(false);
       }
     },
-    [inputVal, isTyping, language, requestGpsLocation]
+    [inputVal, isTyping, language, requestGpsLocation, nextLocalId]
   );
 
   const resetChat = useCallback(async () => {
+    cancelGeneration();
     setIsTyping(true);
     try {
       const newSession = await chatbotService.resetSession(language, {
         hasGps,
-        userCity: location.city || 'Sfax',
+        userCity: location.city || undefined,
       });
       currentSessionRef.current = {
         sessionId: newSession.sessionId,
@@ -276,50 +332,44 @@ export function useChatbot(): UseChatbotReturn {
       setActiveConversationId(newSession.sessionId);
 
       if (Array.isArray(newSession.messages) && newSession.messages.length > 0) {
-        const mapped: ChatbotMessage[] = newSession.messages.map((m: any, idx: number) => ({
-          id: m._id || m.id || `session-msg-${idx}-${Date.now()}`,
-          sender: m.sender || 'bot',
-          text: m.text,
-          introText: m.introText || m.metadata?.introText,
-          time: `${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2, '0')}`,
-          suggestions: m.suggestions,
-          cards: m.metadata?.cards,
-        }));
+        const mapped = newSession.messages.map((m, idx) =>
+          mapRawMessage(m, idx, `session-${newSession.sessionId}`)
+        );
+        messagesRef.current = mapped;
         setMessages(mapped);
-        if (Array.isArray(newSession.suggestions) && newSession.suggestions.length > 0) {
-          setActiveSuggestions(newSession.suggestions);
-        }
+        setActiveSuggestions(Array.isArray(newSession.suggestions) ? newSession.suggestions : []);
       } else {
-        const now = new Date();
-        const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
-        setMessages([
+        const welcome: ChatbotMessage[] = [
           {
-            id: `welcome-${Date.now()}`,
+            id: nextLocalId('welcome'),
             sender: 'bot',
             text: t('chatbotWelcome'),
-            time: timeStr,
+            time: formatTime(),
           },
-        ]);
+        ];
+        messagesRef.current = welcome;
+        setMessages(welcome);
+        setActiveSuggestions(defaultSuggestions());
       }
 
-      // Rafraîchir la liste de l'historique
       const fresh = await chatbotService.getConversationHistory();
       setConversations(fresh);
     } catch {
-      const now = new Date();
-      const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
-      setMessages([
+      const welcome: ChatbotMessage[] = [
         {
-          id: `welcome-${Date.now()}`,
+          id: nextLocalId('welcome'),
           sender: 'bot',
           text: t('chatbotWelcome'),
-          time: timeStr,
+          time: formatTime(),
         },
-      ]);
+      ];
+      messagesRef.current = welcome;
+      setMessages(welcome);
+      setActiveSuggestions(defaultSuggestions());
     } finally {
       setIsTyping(false);
     }
-  }, [language, t, hasGps, location.city]);
+  }, [cancelGeneration, language, t, hasGps, location.city, defaultSuggestions, nextLocalId]);
 
   const openHistory = useCallback(async () => {
     try {
@@ -340,32 +390,16 @@ export function useChatbot(): UseChatbotReturn {
 
   const resumeDiscussion = useCallback(async (item: ChatHistoryItem) => {
     try {
+      cancelGeneration();
       setIsTyping(true);
-      await chatbotService.resumeConversation(item);
-      currentSessionRef.current = {
-        sessionId: item.sessionId,
-        sessionToken: item.sessionToken,
-      };
-      setActiveConversationId(item.sessionId);
+      const restored = await chatbotService.resumeConversation(item);
+      currentSessionRef.current = restored;
+      setActiveConversationId(restored.sessionId);
 
-      // Reconstitution propre des messages
-      const mapped: ChatbotMessage[] = (item.messages || []).map((m: any, idx: number) => {
-        const timeStr =
-          m.time ||
-          (m.timestamp
-            ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : `${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2, '0')}`);
-        return {
-          id: m._id || m.id || `hist-msg-${idx}-${Date.now()}`,
-          sender: m.sender || 'bot',
-          text: m.text,
-          introText: m.introText || m.metadata?.introText,
-          time: timeStr,
-          suggestions: m.suggestions,
-          cards: m.cards || m.metadata?.cards,
-          planSteps: m.planSteps || m.metadata?.planSteps,
-        };
-      });
+      const mapped = (item.messages || []).map((m, idx) =>
+        mapRawMessage(m, idx, `hist-${item.sessionId}`)
+      );
+      messagesRef.current = mapped;
       setMessages(mapped);
 
       if (Array.isArray(item.suggestions) && item.suggestions.length > 0) {
@@ -380,7 +414,7 @@ export function useChatbot(): UseChatbotReturn {
       setIsTyping(false);
       setHistoryVisible(false);
     }
-  }, []);
+  }, [cancelGeneration]);
 
   const deleteDiscussion = useCallback(
     async (idOrSessionId: string) => {
@@ -403,9 +437,10 @@ export function useChatbot(): UseChatbotReturn {
     await resetChat();
   }, [resetChat]);
 
-  const submitFeedback = useCallback((messageId: string, rating: 'up' | 'down') => {
-    void chatbotService.submitFeedback(messageId, rating);
-  }, []);
+  const submitFeedback = useCallback(
+    (messageId: string, rating: 'up' | 'down') => chatbotService.submitFeedback(messageId, rating),
+    []
+  );
 
   return {
     messages,
@@ -414,6 +449,7 @@ export function useChatbot(): UseChatbotReturn {
     setInputVal,
     activeSuggestions,
     sendMessage,
+    cancelGeneration,
     resetChat,
     historyVisible,
     conversations,
