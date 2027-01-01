@@ -102,12 +102,11 @@ export function useChatbot(): UseChatbotReturn {
           if (sessionData.suggestions && sessionData.suggestions.length > 0) {
             setActiveSuggestions(sessionData.suggestions);
           } else {
-            setActiveSuggestions([
-              'Gremda',
-              'Chihia',
-              'Sakiet Ezzit',
-              'Centre-ville',
-            ]);
+            setActiveSuggestions(
+              location.city
+                ? [location.city, 'Cafés', 'Restaurants', 'Promos']
+                : ['Autour de moi', 'Cafés', 'Restaurants', 'Promos']
+            );
           }
         }
       } catch {
